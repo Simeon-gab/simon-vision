@@ -1,0 +1,75 @@
+// Types mirror the rollup tables (site_metrics_hourly, edge_heartbeats).
+// The dashboard reads rollups ONLY — never raw vision_events.
+
+export interface ZoneDwellStat {
+  visits: number;
+  avg_dwell_s: number;
+}
+
+export interface HourlyMetric {
+  hour: string; // ISO timestamp truncated to the hour, site-local
+  traffic_in: number;
+  unique_visitors: number;
+  avg_dwell_s: number;
+  counter_reach_rate: number; // 0..1
+  walkout_rate: number; // 0..1
+  queue_abandon_rate: number; // 0..1
+  zone_dwell: Record<string, ZoneDwellStat>;
+  anomalies: number;
+}
+
+/** One day of rolled-up metrics (aggregated from site_metrics_hourly). */
+export interface DailyMetric {
+  date: string; // YYYY-MM-DD, site-local
+  traffic_in: number;
+  avg_dwell_s: number;
+  counter_reach_rate: number; // 0..1
+  walkout_rate: number; // 0..1
+  zone_dwell: Record<string, ZoneDwellStat>;
+  anomalies: number;
+}
+
+export type DateRange = "today" | "7d" | "30d";
+
+export type HeartbeatStatus = "ok" | "degraded" | "camera_down" | "sync_lag";
+
+export interface CameraHeartbeat {
+  camera_id: string;
+  label: string;
+  ts: string; // ISO
+  fps: number | null;
+  buffer_depth: number;
+  status: HeartbeatStatus;
+}
+
+export interface DashboardData {
+  siteName: string;
+  date: string; // YYYY-MM-DD, site-local
+  /** Today, hour by hour. */
+  hourly: HourlyMetric[];
+  /** Last 30 days (oldest first, today last). Pages slice to the range. */
+  daily: DailyMetric[];
+  heartbeats: CameraHeartbeat[];
+  /** True when served from the built-in demo dataset (no Supabase configured). */
+  demo: boolean;
+}
+
+export const ZONE_TYPES = [
+  "entrance",
+  "exit",
+  "display",
+  "counter",
+  "queue",
+  "restricted",
+  "loading",
+] as const;
+
+export type ZoneType = (typeof ZONE_TYPES)[number];
+
+export interface ZoneDraft {
+  zone_id: string;
+  name: string;
+  type: ZoneType;
+  /** Normalized 0..1 coords, resolution-independent — same format as edge config. */
+  polygon: [number, number][];
+}
