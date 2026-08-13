@@ -1,0 +1,62 @@
+import sys, pathlib, sqlite3, json
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
+from rollup import build_sessions, build_hourly, count_anomalies
+
+
+def _mkdb():
+    db = sqlite3.connect(":memory:")
+    db.execute("""create table vision_events (
+        event_id text, site_id text, camera_id text, zone_id text,
+        track_id text, event_type text, ts text, metadata text)""")
+    return db
+
+
+def _ev(db, tid, etype, ts, zone_id=None, meta=None):
+    db.execute("insert into vision_events values (?,?,?,?,?,?,?,?)",
+               ("e", "s", "c", zone_id, tid, etype, ts, json.dumps(meta or {})))
+
+
+COUNTER = "33333333-0000-0000-0000-000000000005"
+QUEUE = "33333333-0000-0000-0000-000000000006"
+
+
+def test_session_and_hourly():
+    db = _mkdb()
+    _ev(db, "t1", "enter_site", "2026-08-01T10:00:00")
+    _ev(db, "t1", "enter_zone", "2026-08-01T10:00:05", QUEUE)
+    _ev(db, "t1", "queue_join", "2026-08-01T10:00:05", QUEUE)
+    _ev(db, "t1", "queue_served", "2026-08-01T10:01:05", QUEUE, {"wait_s": 60})
+    _ev(db, "t1", "enter_zone", "2026-08-01T10:01:10", COUNTER)
+    _ev(db, "t1", "exit_zone", "2026-08-01T10:03:10", COUNTER, {"dwell_s": 120})
+    _ev(db, "t1", "exit_site", "2026-08-01T10:03:20")
+    _ev(db, "t2", "enter_site", "2026-08-01T10:10:00")
+    _ev(db, "t2", "exit_site", "2026-08-01T10:11:00")
+    db.commit()
+
+    sessions = build_sessions(db)
+    assert len(sessions) == 2
+    s1 = next(s for s in sessions if s["track_id"] == "t1")
+    assert s1["reached_counter"] and s1["queued"] and s1["queue_wait_s"] == 60
+    assert s1["total_dwell_s"] == 200
+
+    hourly = build_hourly(sessions)
+    assert hourly[0]["traffic_in"] == 2
+    assert hourly[0]["counter_reach_rate"] == 0.5
+    assert hourly[0]["walkout_rate"] == 0.5
+
+
+def test_anomalies_counted_per_hour():
+    db = _mkdb()
+    _ev(db, "t1", "enter_site", "2026-08-01T22:00:00")
+    _ev(db, "t1", "anomaly", "2026-08-01T22:00:00", meta={"kind": "after_hours"})
+    _ev(db, "t1", "anomaly", "2026-08-01T23:30:00", meta={"kind": "after_hours"})
+    _ev(db, "t1", "exit_site", "2026-08-01T23:40:00")
+    db.commit()
+
+    sessions = build_sessions(db)
+    hourly = build_hourly(sessions, anomalies=count_anomalies(db))
+    by_hour = {m["hour"]: m["anomalies"] for m in hourly}
+    assert by_hour == {"22:00": 1, "23:00": 1}
+    # 23:00 row exists purely from the anomaly — no session started that hour
+    h23 = next(m for m in hourly if m["hour"] == "23:00")
+    assert h23["traffic_in"] == 0

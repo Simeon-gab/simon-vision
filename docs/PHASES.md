@@ -1,0 +1,28 @@
+# Phase Plan (each phase gates on exit criteria)
+
+## Phase 1 — Foundation ✅ DONE
+Schema, simulator, rollups. Exit: data model stable, metrics correct. MET 2026-08-05.
+
+## Phase 2 — Edge Pipeline (CURRENT)
+Step 1: recorded video (validated on sample footage; SIMS footage next).
+Step 2: live RTSP — continuous run, reconnects, dropped-frame monitoring.
+Include: after-hours anomaly alerts (near-free on this pipeline).
+Exit: one week of production data; counts match manual spot checks.
+Est: 2–3 weeks.
+
+## Phase 3 — Dashboard & Configuration
+Next.js views over rollups; polygon zone editor pushing config to edge.
+Exit: non-developers configure cameras; metrics near-real-time. Est: 2–3 weeks.
+
+## Phase 4 — Production Hardening
+Multi-camera, heartbeat alerting, auth, security, deployment, logging.
+Exit: unattended operation; failures auto-detected. Est: 1.5–2 weeks.
+
+## Phase 5 — SIMON Integration
+SIMON queries production tables; answers traffic/occupancy/trend questions.
+Exit: responses grounded in validated metrics; no AI in counting path.
+Est: 1–2 weeks.
+
+## Phase 6 — Advanced Perception (feature-by-feature, revenue-justified)
+ANPR -> delivery verification -> staff attendance -> DVS module ->
+Re-ID -> pose/action -> predictive layer. Est: 6–10 weeks total.

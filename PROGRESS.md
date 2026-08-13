@@ -1,0 +1,93 @@
+# Progress Log
+
+## 2026-08-05
+- Phase 1 complete: schema (7 tables), simulator (161 visitors / 1,706 events),
+  rollup pipeline validated end-to-end. Metrics computable from events alone.
+- Phase 2 Step 1 validated on real footage (Intel people-detection.mp4):
+  9 unique people tracked, 33 events, 3 zone crossings, 50s video in 26s on CPU.
+- Fixed: tracks lost mid-zone now emit exit_zone before exit_site (zones.py).
+- Repo restructured to full project layout; matplotlib dependency dropped
+  from zone engine (pure stdlib ray-casting).
+
+## 2026-08-12
+- Phase 2 Step 2 (live RTSP) implemented in edge/pipeline/:
+  - rtsp.py: threaded latest-frame reader — no RTSP buffer lag behind a slow
+    model; reconnects forever with exponential backoff (1s..60s cap); exposes
+    receive fps / reconnect count / frame age for monitoring.
+  - main.py rewritten: heartbeats now report honest status
+    (ok/degraded/camera_down/sync_lag from stream health + buffer depth),
+    graceful SIGINT/SIGTERM shutdown closes open tracks so sessions complete,
+    optional Supabase sync thread starts when a service key is configured.
+  - `--video` mode runs recorded footage through the SAME production path
+    (ZoneEngine -> EventEmitter -> LocalBuffer) — this is how SIMS footage
+    will be validated.
+- Smoke-validated on sample footage via the production path: 8 tracks,
+  38 events, every enter_zone/enter_site paired with an exit. 6 eff-fps.
+- Env note: this machine's Python 3.14 now has the full edge stack; GitHub's
+  release CDN is unreachable here — yolo11n.pt fetched from the Hugging Face
+  mirror (huggingface.co/Ultralytics/YOLO11) instead.
+- Tests: 11 passing (zones, rollup, + new rtsp backoff/health/frame-handoff).
+- After-hours anomaly alerts (the remaining unblocked Phase 2 item):
+  - anomaly.py: AnomalyMonitor sits between ZoneEngine and EventEmitter;
+    emits 'anomaly' (kind: after_hours) on enter_site outside business
+    hours, and (kind: restricted_zone) on entry to zones typed 'restricted'.
+    Business hours + timezone are per-site config (config.yaml `site:`),
+    zoneinfo-based, overnight spans supported. Pure stdlib.
+  - rollup.py: anomalies now counted into hourly metrics
+    (site_metrics_hourly.anomalies), incl. hours with no sessions.
+  - buffer.py: outbox rows get created_at; sync loop trims synced rows
+    older than 7 days hourly (unsynced rows are never deleted).
+- Tests: 22 passing. Smoke re-run through the anomaly wiring: identical
+  clean event stream (config.test.yaml deliberately has no business_hours —
+  clip timestamps start at epoch 0).
+
+## 2026-08-12 (later)
+- Phase 3 STARTED — dashboard scaffolded (Next.js 16.3, TS, Tailwind v4)
+  and first two pages working, verified in-browser:
+  - `/` Overview: KPI tiles (visitors, avg dwell, counter reach, walkouts,
+    anomalies), visitors-per-hour column chart with hover tooltips + table
+    view, zone-attention bars, camera health chips (status enum matches
+    edge_heartbeats). Light+dark via validated dataviz reference palette.
+  - `/zones` Zone editor: draw polygons over a camera reference frame
+    (or blank canvas), drag vertices, name/type per schema enum, exports
+    YAML in the exact edge/config.yaml format (normalized 0..1 coords).
+    Config push to edge boxes comes with Supabase sync.
+  - Data layer reads ROLLUPS ONLY. Deterministic demo dataset until
+    Supabase env vars are set (see dashboard/README.md); Supabase provider
+    already written (site_metrics_hourly + edge_heartbeats).
+  - `npm run build` green; both pages exercised via browser automation.
+- Date-range filter + Trends view added (same session):
+  - Data layer now serves 30 days of daily rollups alongside today's hourly
+    (mock generates a weekly-shaped month, Sundays closed; Supabase provider
+    aggregates site_metrics_hourly -> daily server-side).
+  - Overview: Today / 7 days / 30 days segmented filter (?range= param);
+    KPIs, chart granularity (hourly vs daily) and zone attention follow it.
+  - `/trends`: visitors/day line, counter-reach vs walkout (2-series with
+    legend), avg dwell — crosshair + shared tooltip, closed days gap the
+    rate lines instead of plunging to zero, table views included.
+  - New reusable ColumnChart + LineChart (pixel-true SVG via ResizeObserver).
+  - Verified in-browser: range switching, hover/crosshair, label overflow.
+
+## 2026-08-13
+- Supabase LIVE: reused the account's empty project (ohbwlkdwyqxtfqumqjxz,
+  eu-central-1). Applied 001_vision_schema + new 002_enable_rls (RLS now on
+  ALL tables, no anon policies — service-key-only posture; security advisors
+  show zero errors). Seeded SIMS Showroom site + entrance camera:
+  - site_id  df49ff15-9c26-4e48-99fd-d6daf2e25e43
+  - camera_id 1861f79a-7553-4ab3-b747-4086acec0cd6
+  - url https://ohbwlkdwyqxtfqumqjxz.supabase.co
+- Wired into edge/config.yaml, .env.example, dashboard/.env.local
+  (service key left blank — user pastes it; then dashboard goes live and
+  edge sync activates via SUPABASE_SERVICE_KEY env var).
+
+## Next
+- [ ] Paste service_role key into dashboard/.env.local + edge env
+- [ ] Run pipeline on SIMS showroom footage (phone video acceptable):
+      `python edge/pipeline/main.py --config edge/config.test.yaml --video <clip>`
+- [ ] Identify SIMS recorder brand/model -> RTSP URL format
+- [ ] Point config.yaml at a real RTSP stream; continuous-run validation
+      (reconnects, dropped-frame monitoring) -> week-long production data
+- [ ] Supabase project: apply migration, set dashboard .env.local ->
+      overview switches from demo to live rollups automatically
+- [ ] Dashboard next: zone-editor push-to-Supabase once the project exists;
+      later: occupancy view, day-of-week patterns
