@@ -94,6 +94,12 @@
   1 site_metrics_hourly row, verified by SQL. Every layer of the
   architecture has now run against production infrastructure.
 
+- Rollup scheduled: Windows Task Scheduler task "SIMON-Vision-Rollup"
+  runs scripts/run_rollup.cmd every 15 min (battery-safe settings,
+  StartWhenAvailable, 10-min kill limit), logging to logs/rollup.log.
+  Runs while the user is logged in — same lifetime as the dev edge box.
+  Phase 4 moves this to a cloud job (pg_cron/Inngest).
+
 ## Next
 - [ ] Run pipeline on SIMS showroom footage (phone video acceptable):
       `python edge/pipeline/main.py --config edge/config.test.yaml --video <clip>`
