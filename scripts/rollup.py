@@ -119,6 +119,7 @@ def build_hourly(sessions, anomalies=None):
         n = m["traffic_in"]
         result.append({
             "hour": h.strftime("%H:00"),
+            "hour_iso": h.isoformat(),   # full timestamp, for DB upserts
             "anomalies": anomalies.get(h, 0),
             "traffic_in": n,
             "avg_dwell_s": int(sum(m["dwells"]) / len(m["dwells"])) if m["dwells"] else 0,

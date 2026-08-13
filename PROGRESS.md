@@ -80,8 +80,18 @@
   (service key left blank — user pastes it; then dashboard goes live and
   edge sync activates via SUPABASE_SERVICE_KEY env var).
 
+- E2E chain staged: test zones seeded in Supabase (left/right on entrance
+  cam), --video runs now anchor timestamps to wall clock, sync_once.py
+  (one-shot outbox drain) + rollup_supabase.py (production rollup job:
+  events -> sessions -> hourly, idempotent upserts) written. 38 sample
+  events wait in e2e_outbox.db. Blocked ONLY on the service_role key.
+- Git hygiene fixed: author email was a placeholder (contributions never
+  counted) and the only commit was empty. Real email set; project committed
+  as per-phase commits.
+
 ## Next
-- [ ] Paste service_role key into dashboard/.env.local + edge env
+- [ ] Paste service_role key into dashboard/.env.local AND root .env
+      (both gitignored) -> run scripts/sync_once.py + rollup_supabase.py
 - [ ] Run pipeline on SIMS showroom footage (phone video acceptable):
       `python edge/pipeline/main.py --config edge/config.test.yaml --video <clip>`
 - [ ] Identify SIMS recorder brand/model -> RTSP URL format

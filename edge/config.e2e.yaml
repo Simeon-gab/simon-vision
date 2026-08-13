@@ -1,0 +1,42 @@
+# End-to-end test config: REAL Supabase IDs (SIMS Showroom), test-clip zones.
+# Used to validate the full path: video -> events -> sync -> rollup -> dashboard.
+site_id: "df49ff15-9c26-4e48-99fd-d6daf2e25e43"
+
+site:
+  timezone: "Africa/Lagos"
+  business_hours:
+    mon: ["09:00", "19:00"]
+    tue: ["09:00", "19:00"]
+    wed: ["09:00", "19:00"]
+    thu: ["09:00", "19:00"]
+    fri: ["09:00", "19:00"]
+    sat: ["10:00", "18:00"]
+    sun: null
+
+camera:
+  camera_id: "1861f79a-7553-4ab3-b747-4086acec0cd6"
+  rtsp_url: "unused-in-video-mode"
+  zones:
+    - zone_id: "5c7ce1ec-b7a9-4047-8a55-f32a2c2ac8b3"
+      name: "left-zone"
+      type: "display"
+      polygon: [[0.0, 0.0], [0.5, 0.0], [0.5, 1.0], [0.0, 1.0]]
+    - zone_id: "4ac432bc-b2b6-45a9-9cba-a0a29463691f"
+      name: "right-zone"
+      type: "display"
+      polygon: [[0.5, 0.0], [1.0, 0.0], [1.0, 1.0], [0.5, 1.0]]
+
+model:
+  weights: "yolo11n.pt"
+  target_fps: 8
+  conf: 0.35
+
+events:
+  dwell_thresholds_s: [5, 10, 20]
+
+buffer:
+  sqlite_path: "e2e_outbox.db"
+
+supabase:
+  url: "https://ohbwlkdwyqxtfqumqjxz.supabase.co"
+  service_key_env: "SUPABASE_SERVICE_KEY"

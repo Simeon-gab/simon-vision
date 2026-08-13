@@ -157,16 +157,20 @@ def run_video(cfg, video_path: str, buffer_path: str, stop: threading.Event):
         raise SystemExit(f"cannot open video: {video_path}")
     fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
     step = max(1, round(fps / target_fps))
+    # Anchor timestamps so the clip ENDS at wall-clock now: recorded footage
+    # validates the same recent-time queries the dashboard uses.
+    total_frames = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
+    t_base = time.time() - (total_frames / fps if total_frames else 0)
 
     t_wall = time.time()
     frame_i = 0
     processed = 0
-    last_ts = 0.0
+    last_ts = t_base
     while not stop.is_set():
         ok, frame = cap.read()
         if not ok:
             break
-        ts = frame_i / fps
+        ts = t_base + frame_i / fps
         frame_i += 1
         if (frame_i - 1) % step:
             continue
