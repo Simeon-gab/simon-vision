@@ -89,9 +89,12 @@
   counted) and the only commit was empty. Real email set; project committed
   as per-phase commits.
 
+- E2E VALIDATED LIVE (2026-08-13): sample footage -> 38 events with real
+  IDs -> sync_once -> Supabase -> rollup_supabase -> 8 visitor_sessions +
+  1 site_metrics_hourly row, verified by SQL. Every layer of the
+  architecture has now run against production infrastructure.
+
 ## Next
-- [ ] Paste service_role key into dashboard/.env.local AND root .env
-      (both gitignored) -> run scripts/sync_once.py + rollup_supabase.py
 - [ ] Run pipeline on SIMS showroom footage (phone video acceptable):
       `python edge/pipeline/main.py --config edge/config.test.yaml --video <clip>`
 - [ ] Identify SIMS recorder brand/model -> RTSP URL format

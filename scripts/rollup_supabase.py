@@ -22,6 +22,7 @@ from sync_once import load_env_file, ROOT
 
 
 def main():
+    load_env_file(ROOT / ".env")
     load_env_file(ROOT / "dashboard" / ".env.local")
     url = os.environ.get("SUPABASE_URL") or os.environ.get("NEXT_PUBLIC_SUPABASE_URL")
     key = os.environ.get("SUPABASE_SERVICE_KEY")
