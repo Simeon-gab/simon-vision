@@ -1,0 +1,5 @@
+ultralytics>=8.4
+lap>=0.5.12          # ByteTrack assignment; pin so ultralytics doesn't auto-install at runtime
+opencv-python>=4.10
+pyyaml>=6.0
+supabase>=2.0
