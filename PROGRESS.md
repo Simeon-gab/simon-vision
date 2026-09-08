@@ -100,9 +100,33 @@
   Runs while the user is logged in — same lifetime as the dev edge box.
   Phase 4 moves this to a cloud job (pg_cron/Inngest).
 
+## 2026-09-08
+- FIRST REAL CCTV FOOTAGE through the production path (main.py --video,
+  config.test.yaml): three 7 s DVR exports from the SIMS counter camera
+  (data/samples/a|b|c.MP4, 640x360 @ 15 fps, burned-in timestamp 20/08/2026).
+  - a.MP4: 4 people visible -> 3 stable tracks + 1 flickering track on the
+    staff member half-hidden behind the back counter/glass (ids 4/5/6 are the
+    same occluded person re-acquired; not a pipeline bug). 31 events.
+  - b.MP4: 2 people -> exactly 2 tracks, 10 events.
+  - c.MP4: empty scene, staff member walks in at ~1.3 s -> 1 track, 5 events.
+  - Detection confidence 0.75-0.92 on fully visible people; ~7.5 effective fps
+    on CPU, roughly real time. All end-of-clip exits close via
+    closed_on_track_loss as designed.
+  - Verified visually with annotated contact sheets (ids + boxes per frame).
+- Observations for the SIMS deployment:
+  - This is a counter/kitchen camera, not the showroom floor. Left/right test
+    zones are meaningless here; real zones = "counter" (customer side) and a
+    "staff" area behind the counter that should be excluded from visitor
+    counts (needs a staff-zone type or a per-zone `counts_as_visitor` flag).
+  - 7 s clips are too short for the 5/10/20 s dwell thresholds; need longer
+    exports (>= 2 min) or the RTSP stream for dwell/session validation.
+  - Camera resolution is 640x360 (sub-stream). Fine for yolo11n; ask for the
+    recorder model to get the RTSP main/sub-stream URL.
+
 ## Next
-- [ ] Run pipeline on SIMS showroom footage (phone video acceptable):
-      `python edge/pipeline/main.py --config edge/config.test.yaml --video <clip>`
+- [x] Run pipeline on SIMS footage (3 counter-cam DVR clips, 2026-09-08)
+- [ ] Get longer SIMS exports (>= 2 min, showroom-floor camera) for dwell/session checks
+- [ ] Staff-area zone exclusion so staff behind the counter aren't counted as visitors
 - [ ] Identify SIMS recorder brand/model -> RTSP URL format
 - [ ] Point config.yaml at a real RTSP stream; continuous-run validation
       (reconnects, dropped-frame monitoring) -> week-long production data
