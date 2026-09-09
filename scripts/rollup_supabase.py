@@ -4,7 +4,9 @@ site_metrics_hourly, upserted back into Supabase. Reuses the validated
 Phase 1 rollup logic unchanged by staging fetched rows in an in-memory
 SQLite mirror. Idempotent: re-running upserts the same keys.
 
-This is the job that later runs on a schedule (Inngest/cron).
+Runs on a schedule (.github/workflows/rollup.yml every 15 min; the local
+Task Scheduler job is an equivalent backup). One site if SITE_ID is set,
+otherwise every row in `sites`.
 
 Usage: python scripts/rollup_supabase.py [days_back=35]
 """
@@ -35,32 +37,28 @@ def upsert_with_fallback(client, table, rows, on_conflict, optional_cols):
         msg = str(e)
         if not any(c in msg for c in optional_cols):
             raise
-    print(f"WARNING: {table} lacks {optional_cols} -> apply "
-          f"supabase/migrations/003_staff_zone_actor_class.sql. "
-          f"Upserting without them; staff/visitor split NOT stored.")
+    print(f"WARNING: {table} lacks {optional_cols} -> apply the pending "
+          f"supabase/migrations. Upserting without them.")
     stripped = [{k: v for k, v in r.items() if k not in optional_cols} for r in rows]
     client.table(table).upsert(stripped, on_conflict=on_conflict).execute()
 
 
-def main():
-    load_env_file(ROOT / ".env")
-    load_env_file(ROOT / "dashboard" / ".env.local")
-    url = os.environ.get("SUPABASE_URL") or os.environ.get("NEXT_PUBLIC_SUPABASE_URL")
-    key = os.environ.get("SUPABASE_SERVICE_KEY")
-    site_id = os.environ.get("SITE_ID") or os.environ.get("SIMON_SITE_ID")
-    if not url or not key or not site_id:
-        raise SystemExit("need SUPABASE url/key and SITE_ID/SIMON_SITE_ID in env")
+def sites_to_roll(site_rows: list[dict], pinned: str | None) -> list[str]:
+    """SITE_ID pins one site (must exist); otherwise every site."""
+    ids = [s["site_id"] for s in site_rows]
+    if pinned:
+        if pinned not in ids:
+            raise SystemExit(f"SITE_ID {pinned} not in sites table")
+        return [pinned]
+    return ids
 
-    from supabase import create_client
-    client = create_client(url, key)
 
-    # Zone names for session journeys come from config (the zones table).
+def rollup_site(client, site_id: str, days: int) -> tuple[int, int, int]:
     zones = (client.table("zones").select("zone_id,name,zone_type")
              .eq("site_id", site_id).execute())
     rollup.ZONE_NAMES = {z["zone_id"]: z["name"] for z in zones.data}
     rollup.ZONE_TYPES = {z["zone_id"]: z["zone_type"] for z in zones.data}
 
-    days = int(sys.argv[1]) if len(sys.argv) > 1 else 35
     since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
     events = (
         client.table("vision_events")
@@ -82,12 +80,9 @@ def main():
          for e in events.data],
     )
 
-    # rollup.build_sessions selects specific columns; align query shape.
     sessions = rollup.build_sessions(db)
     hourly = rollup.build_hourly(sessions, anomalies=rollup.count_anomalies(db))
 
-    # Columns added by migration 003. If the live schema is behind, upsert
-    # without them and say so loudly instead of failing the scheduled job.
     session_rows = [
         {
             "site_id": site_id,
@@ -131,9 +126,26 @@ def main():
     if hourly_rows:
         upsert_with_fallback(client, "site_metrics_hourly", hourly_rows,
                              "site_id,hour", MIGRATION_003_HOURLY_COLS)
+    return len(events.data), len(sessions), len(hourly)
 
-    print(f"rolled up {len(events.data)} events -> "
-          f"{len(sessions)} sessions, {len(hourly)} hourly rows")
+
+def main():
+    load_env_file(ROOT / ".env")
+    load_env_file(ROOT / "dashboard" / ".env.local")
+    url = os.environ.get("SUPABASE_URL") or os.environ.get("NEXT_PUBLIC_SUPABASE_URL")
+    key = os.environ.get("SUPABASE_SERVICE_KEY")
+    pinned = os.environ.get("SITE_ID") or os.environ.get("SIMON_SITE_ID") or None
+    if not url or not key:
+        raise SystemExit("need SUPABASE_URL and SUPABASE_SERVICE_KEY in env")
+    days = int(sys.argv[1]) if len(sys.argv) > 1 else 35
+
+    from supabase import create_client
+    client = create_client(url, key)
+    sites = client.table("sites").select("site_id,name").execute().data
+    for site_id in sites_to_roll(sites, pinned):
+        name = next(s["name"] for s in sites if s["site_id"] == site_id)
+        n_ev, n_se, n_h = rollup_site(client, site_id, days)
+        print(f"{name}: rolled up {n_ev} events -> {n_se} sessions, {n_h} hourly rows")
 
 
 if __name__ == "__main__":

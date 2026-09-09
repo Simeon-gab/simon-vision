@@ -1,0 +1,38 @@
+# Production rollup job: vision_events -> visitor_sessions + site_metrics_hourly.
+# Runs the same validated Python as the local scheduler, but in the cloud, so
+# rollups no longer depend on a laptop being awake. Idempotent upserts: the
+# local Task Scheduler job can keep running alongside as a backup.
+#
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   SUPABASE_URL          https://<ref>.supabase.co
+#   SUPABASE_SERVICE_KEY  service_role key (never the anon key)
+# Optional:
+#   SITE_ID               pin one site; unset = every row in `sites`
+
+name: rollup
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: rollup
+  cancel-in-progress: false
+
+jobs:
+  rollup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "supabase>=2.0"
+      - name: Roll up
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SITE_ID: ${{ secrets.SITE_ID }}
+        run: python scripts/rollup_supabase.py 3

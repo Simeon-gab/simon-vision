@@ -1,0 +1,34 @@
+# systemd unit for the SIMON Vision edge box (Linux mini-PC / NUC / Jetson).
+# Installed by edge/deploy/install.sh to /etc/systemd/system/simon-vision.service
+#
+# One supervisor process runs one pipeline per camera (edge/run_site.py).
+# Video never leaves this machine; only JSON events sync out.
+
+[Unit]
+Description=SIMON Vision edge pipeline (cameras -> events)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=simon
+Group=simon
+WorkingDirectory=/opt/simon-vision
+EnvironmentFile=/etc/simon-vision/env
+ExecStart=/opt/simon-vision/venv/bin/python /opt/simon-vision/edge/run_site.py --config /etc/simon-vision/config.yaml
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
+# Outbox + zone cache live here (offline-first buffer); survives reboots.
+StateDirectory=simon-vision
+# Hardening: no new privileges, private tmp, read-only system.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/lib/simon-vision
+
+[Install]
+WantedBy=multi-user.target

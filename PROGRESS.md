@@ -234,10 +234,29 @@
     cookie, 200 with the right cookie, /logout clears.
   - Tests: 39 passing (6 new in tests/test_multicam.py). tsc clean.
 
+- PHASE 4, deploy + cloud rollup (2026-09-09):
+  - Rollup off the laptop: .github/workflows/rollup.yml runs
+    scripts/rollup_supabase.py every 15 min on GitHub Actions (same
+    validated Python, no SQL rewrite). Needs repo secrets SUPABASE_URL,
+    SUPABASE_SERVICE_KEY (SITE_ID optional). rollup_supabase.py now rolls
+    up EVERY site when SITE_ID is unset (multi-site ready). Local Task
+    Scheduler job stays as a backup (idempotent upserts).
+  - Edge deploy packaging: edge/deploy/{install.sh, simon-vision.service,
+    env.example, README.md}. install.sh -> /opt/simon-vision + venv,
+    /etc/simon-vision/{config.yaml,env}, /var/lib/simon-vision outbox,
+    hardened systemd unit running run_site.py with Restart=always.
+  - edge/doctor.py preflight for the site visit: python, imports, weights,
+    config placeholders, each RTSP stream (first frame <10 s), Supabase
+    reachability, zones per camera. Exit 1 on FAIL. Verified: sims config
+    10/10 pass; production template fails on its placeholder rtsp_url as
+    intended.
+  - Tests: 43 passing (4 new in tests/test_deploy.py).
+
 ## Next
-- [ ] Phase 4 remaining: edge deploy packaging (systemd unit + install
-      script), rollup to a cloud job (pg_cron), heartbeat alert channel
-      (email/push when a camera goes silent), structured logging
+- [ ] Add GitHub Actions secrets (SUPABASE_URL, SUPABASE_SERVICE_KEY) and
+      trigger the rollup workflow once by hand to confirm
+- [ ] Phase 4 remaining: heartbeat alert channel (email/push when a camera
+      goes silent; needs a provider decision), structured logging
 - [x] left/right test zones retired (active=false) on the entrance camera;
       edge now loads "2 zones from supabase". Retire path verified at DB
       level; the editor's Remove+Save click-through is still to be eyeballed
