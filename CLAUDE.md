@@ -19,13 +19,15 @@ never hardcode country/market assumptions.
 4. **Dashboard & SIMON read rollups only** (visitor_sessions, site_metrics_hourly),
    never raw vision_events.
 5. **Zones are config, not code**: polygons in normalized 0..1 coords, pushed
-   from the dashboard.
+   from the dashboard (zones table -> edge pulls via config_sync.py: Supabase
+   -> local cache -> config.yaml; hot-swapped every 5 min).
 6. **No AI/LLM logic inside the counting pipeline.** SIMON consumes trusted data;
    it is never in the critical path.
 
 ## Repo map
 
-- `edge/` — Python pipeline (detect -> track -> zones -> events -> buffer)
+- `edge/` — Python pipeline (detect -> track -> zones -> events -> buffer);
+  config_sync.py pulls zone config from Supabase with cache/yaml fallback
   - `run_video_test.py` — Phase 2 Step 1 runner for recorded video
 - `supabase/migrations/` — schema: sites, cameras, zones, vision_events,
   visitor_sessions (actor_class), site_metrics_hourly, edge_heartbeats

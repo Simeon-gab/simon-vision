@@ -12,3 +12,6 @@ node_modules/
 .next/
 data/samples/*.mp4
 !data/samples/.gitkeep
+
+# edge zone-config cache written next to the outbox
+*.zones.json

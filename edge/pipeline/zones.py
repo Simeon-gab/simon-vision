@@ -97,5 +97,32 @@ class ZoneEngine:
                 self.emitter.emit("exit_site", track_id=tid, ts=s["last_seen"])
                 del self.state[tid]
 
+    def replace_zones(self, zone_defs: list[dict], ts: float) -> int:
+        """Hot-swap zone geometry from a config push. Every open zone is
+        closed first (exit_zone with its dwell, so rollup totals stay exact),
+        track state is KEPT so nobody gets a duplicate enter_site, and the
+        next update() re-enters zones under the new geometry. Returns the
+        number of zone visits closed."""
+        closed = 0
+        for tid, s in self.state.items():
+            for zid in list(s["zones"]):
+                entered = s["zone_entered_at"].pop(zid, ts)
+                self.emitter.emit("exit_zone", track_id=tid, zone_id=zid, ts=ts,
+                                  metadata={"dwell_s": round(ts - entered, 1),
+                                            "closed_on_zone_update": True})
+                if self._zone(zid)["type"] == "queue":
+                    self.emitter.emit("queue_leave", track_id=tid, zone_id=zid,
+                                      ts=ts, metadata={"wait_s": round(ts - entered, 1)})
+                closed += 1
+            s["zones"] = set()
+            s["fired"] = set()
+        self.zones = [
+            {"zone_id": z["zone_id"], "name": z["name"],
+             "type": z.get("type", "display"),
+             "poly": [tuple(p) for p in z["polygon"]]}
+            for z in zone_defs
+        ]
+        return closed
+
     def _zone(self, zone_id):
         return next(z for z in self.zones if z["zone_id"] == zone_id)

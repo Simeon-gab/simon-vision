@@ -27,8 +27,10 @@ from events import EventEmitter
 from buffer import LocalBuffer, sync_loop
 from rtsp import RTSPSource, health_status
 from anomaly import AnomalyMonitor
+from config_sync import resolve_zones, zones_changed, cache_path_for
 
 HEARTBEAT_EVERY_S = 60
+ZONE_REFRESH_EVERY_S = 300   # pull zone config from Supabase this often
 
 
 def load_config(path: str) -> dict:
@@ -36,11 +38,33 @@ def load_config(path: str) -> dict:
         return yaml.safe_load(f)
 
 
-def build(cfg, buffer_path: str | None = None):
+def load_dotenv_if_present(path: str) -> None:
+    """Dev convenience: read KEY=value lines from a .env file into os.environ
+    WITHOUT overriding variables the environment already sets (systemd
+    EnvironmentFile / the shell win). Never logs values."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+    except OSError:
+        pass
+
+
+def build(cfg, buffer_path: str | None = None, local_zones: bool = False):
     from ultralytics import YOLO
     cam = cfg["camera"]
     model = YOLO(cfg["model"]["weights"])
-    buffer = LocalBuffer(buffer_path or cfg["buffer"]["sqlite_path"])
+    buffer_path = buffer_path or cfg["buffer"]["sqlite_path"]
+    buffer = LocalBuffer(buffer_path)
+    # Zones are config pushed from the dashboard: Supabase -> cache -> yaml.
+    zone_defs, source = resolve_zones(cfg, cache_path_for(buffer_path),
+                                      force_config=local_zones)
+    print(f"[zones] {len(zone_defs)} zones from {source}: "
+          + ", ".join(f"{z['name']}({z['type']})" for z in zone_defs))
     emitter = EventEmitter(
         site_id=cfg["site_id"],
         camera_id=cam["camera_id"],
@@ -52,11 +76,28 @@ def build(cfg, buffer_path: str | None = None):
         emitter,
         timezone=site.get("timezone", "UTC"),
         business_hours=site.get("business_hours"),
-        restricted_zone_ids={z["zone_id"] for z in cam["zones"]
-                             if z.get("type") == "restricted"},
+        restricted_zone_ids=_restricted_ids(zone_defs),
     )
-    zones = ZoneEngine(cam["zones"], sink)
-    return model, buffer, emitter, zones
+    zones = ZoneEngine(zone_defs, sink)
+    return model, buffer, emitter, zones, sink, zone_defs
+
+
+def _restricted_ids(zone_defs):
+    return {z["zone_id"] for z in zone_defs if z.get("type") == "restricted"}
+
+
+def refresh_zones(cfg, buffer_path, zones, sink, current_defs, ts):
+    """Periodic config pull. Only a *successful remote fetch* that differs
+    from what is running triggers a hot swap; cache/config sources never
+    override a running configuration."""
+    new_defs, source = resolve_zones(cfg, cache_path_for(buffer_path))
+    if source != "supabase" or not zones_changed(current_defs, new_defs):
+        return current_defs
+    closed = zones.replace_zones(new_defs, ts=ts)
+    sink.restricted = frozenset(_restricted_ids(new_defs))
+    print(f"[zones] config updated from dashboard: {len(new_defs)} zones "
+          f"({closed} open zone visits closed and re-entered)")
+    return new_defs
 
 
 def detect_tracks(model, frame, conf: float) -> list[dict]:
@@ -87,18 +128,19 @@ def maybe_start_sync(cfg, buffer_path: str):
     print("[main] sync thread started")
 
 
-def run_live(cfg, stop: threading.Event):
+def run_live(cfg, stop: threading.Event, local_zones: bool = False):
     cam = cfg["camera"]
     target_fps = cfg["model"]["target_fps"]
     conf = cfg["model"]["conf"]
     buffer_path = cfg["buffer"]["sqlite_path"]
 
-    model, buffer, emitter, zones = build(cfg)
+    model, buffer, emitter, zones, sink, zone_defs = build(cfg, local_zones=local_zones)
     maybe_start_sync(cfg, buffer_path)
 
     src = RTSPSource(cam["rtsp_url"]).start()
     target_dt = 1.0 / target_fps
     last_hb = 0.0
+    last_zone_check = time.time()
     window_start = time.time()
     window_processed = 0
 
@@ -116,6 +158,9 @@ def run_live(cfg, stop: threading.Event):
                 zones.update([], ts=time.time())
 
             now = time.time()
+            if not local_zones and now - last_zone_check >= ZONE_REFRESH_EVERY_S:
+                last_zone_check = now
+                zone_defs = refresh_zones(cfg, buffer_path, zones, sink, zone_defs, ts=now)
             if now - last_hb >= HEARTBEAT_EVERY_S:
                 last_hb = now
                 s = src.stats()
@@ -144,14 +189,16 @@ def run_live(cfg, stop: threading.Event):
         print("[main] shut down cleanly; open tracks closed")
 
 
-def run_video(cfg, video_path: str, buffer_path: str, stop: threading.Event):
+def run_video(cfg, video_path: str, buffer_path: str, stop: threading.Event,
+              local_zones: bool = False):
     """Recorded footage through the production path. Timestamps come from the
     video clock, so dwell math is correct regardless of processing speed."""
     import cv2
     conf = cfg["model"]["conf"]
     target_fps = cfg["model"]["target_fps"]
 
-    model, buffer, emitter, zones = build(cfg, buffer_path=buffer_path)
+    model, buffer, emitter, zones, _sink, _defs = build(cfg, buffer_path=buffer_path,
+                                                     local_zones=local_zones)
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         raise SystemExit(f"cannot open video: {video_path}")
@@ -192,20 +239,28 @@ def main():
     ap.add_argument("--config", default="config.yaml")
     ap.add_argument("--video", help="run a recorded file instead of live RTSP")
     ap.add_argument("--buffer", help="override buffer sqlite path")
+    ap.add_argument("--local-zones", action="store_true",
+                    help="use the zones block in the config file; skip Supabase/cache")
     args = ap.parse_args()
 
     cfg = load_config(args.config)
+    # .env in the repo root (two levels above edge/pipeline) or next to the config.
+    here = os.path.dirname(os.path.abspath(__file__))
+    for candidate in (os.path.join(here, "..", "..", ".env"),
+                      os.path.join(os.path.dirname(os.path.abspath(args.config)), ".env")):
+        load_dotenv_if_present(candidate)
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())
 
     if args.video:
         run_video(cfg, args.video,
-                  args.buffer or "video_test_outbox.db", stop)
+                  args.buffer or "video_test_outbox.db", stop,
+                  local_zones=args.local_zones)
     else:
         if args.buffer:
             cfg["buffer"]["sqlite_path"] = args.buffer
-        run_live(cfg, stop)
+        run_live(cfg, stop, local_zones=args.local_zones)
 
 
 if __name__ == "__main__":

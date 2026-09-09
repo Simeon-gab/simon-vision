@@ -13,7 +13,8 @@ Exit: one week of production data; counts match manual spot checks.
 Est: 2–3 weeks.
 
 ## Phase 3 — Dashboard & Configuration
-Next.js views over rollups; polygon zone editor pushing config to edge.
+Next.js views over rollups; polygon zone editor pushing config to edge
+(DONE 2026-09-09: editor saves to Supabase, edge pulls + hot-swaps).
 Exit: non-developers configure cameras; metrics near-real-time. Est: 2–3 weeks.
 
 ## Phase 4 — Production Hardening

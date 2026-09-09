@@ -180,7 +180,34 @@
     <html style="--accent..."> — those vars are not in our layout; a browser
     extension injects them. Ignore.
 
+- ZONE CONFIG PUSH built (2026-09-09) — rule 5 closed end to end:
+  - Dashboard zone editor is LIVE when Supabase env is set: camera picker,
+    loads the camera's active zones, "Save to Supabase" upserts them
+    (server action, validated: uuid, 0..1 coords, >=3 points, unique
+    names). Removing a zone hard-deletes it if unused; if vision_events
+    reference it, it is RETIRED (active=false, migration 004) so history
+    keeps its name and the edge stops loading it. YAML export stays as the
+    fallback for boxes without a key.
+  - Edge (edge/pipeline/config_sync.py): zones resolve Supabase -> local
+    cache (<outbox>.zones.json) -> config.yaml. main.py pulls at startup
+    and every 5 min; a changed remote config hot-swaps via
+    ZoneEngine.replace_zones() (closes open zone visits with dwell, keeps
+    track state so no duplicate sessions, re-enters under new geometry).
+    `--local-zones` forces the yaml block. main.py now also reads the repo
+    .env (no override) so dev runs have the service key.
+  - Verified: editor lists the 4 live entrance-camera zones and saves;
+    `main.py --video c.MP4` logs "4 zones from supabase" and writes the
+    cache. Tests: 32 passing (8 new in tests/test_config_sync.py incl.
+    hot-swap semantics).
+  - Note: --video runs now take ~45 s wall for a 7 s clip while the Next
+    dev server is running on the same laptop (was ~9 s idle). CPU
+    contention, not the fetch; fine for validation.
+
 ## Next
+- [x] left/right test zones retired (active=false) on the entrance camera;
+      edge now loads "2 zones from supabase". Retire path verified at DB
+      level; the editor's Remove+Save click-through is still to be eyeballed
+      (browser extension stopped responding mid-session).
 - [x] Migration 003 applied live; staff-area + counter zones seeded (2026-09-09)
 - [x] Run pipeline on SIMS footage (3 counter-cam DVR clips, 2026-09-08)
 - [ ] Get longer SIMS exports (>= 2 min, showroom-floor camera) for dwell/session checks
@@ -188,7 +215,5 @@
 - [ ] Identify SIMS recorder brand/model -> RTSP URL format
 - [ ] Point config.yaml at a real RTSP stream; continuous-run validation
       (reconnects, dropped-frame monitoring) -> week-long production data
-- [ ] Supabase project: apply migration, set dashboard .env.local ->
-      overview switches from demo to live rollups automatically
-- [ ] Dashboard next: zone-editor push-to-Supabase once the project exists;
-      later: occupancy view, day-of-week patterns
+- [x] Dashboard zone-editor push-to-Supabase (2026-09-09)
+- [ ] Dashboard later: occupancy view, day-of-week patterns
