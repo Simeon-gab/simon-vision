@@ -28,13 +28,17 @@ never hardcode country/market assumptions.
 - `edge/` — Python pipeline (detect -> track -> zones -> events -> buffer)
   - `run_video_test.py` — Phase 2 Step 1 runner for recorded video
 - `supabase/migrations/` — schema: sites, cameras, zones, vision_events,
-  visitor_sessions, site_metrics_hourly, edge_heartbeats
+  visitor_sessions (actor_class), site_metrics_hourly, edge_heartbeats
 - `scripts/` — simulate.py (synthetic showroom day), rollup.py (events ->
-  sessions -> hourly metrics; becomes the production Inngest job)
+  sessions -> hourly metrics; becomes the production Inngest job),
+  rollup_supabase.py (the live job), rollup_outbox.py (dev: roll up a
+  --video outbox with a config's zones, prints staff/visitor classes)
 - `tests/` — pytest; run with `python -m pytest tests/ -q`
 - `dashboard/` — Phase 3 Next.js app (started: overview + zone editor,
   demo data until Supabase env is set; see dashboard/README.md)
-- `docs/` — ARCHITECTURE.md, PHASES.md
+- `docs/` — ARCHITECTURE.md, PHASES.md, VISION_INTELLIGENCE.md (SIMON
+  intelligence layer: actors, business-context joins, per-vertical insights,
+  grounding contract, action tiers)
 - `data/samples/` — test footage
 
 ## Current status
@@ -49,6 +53,12 @@ never hardcode country/market assumptions.
 - After-hours + restricted-zone anomaly alerts: DONE (edge/pipeline/anomaly.py,
   config `site.business_hours`, rolled into hourly metrics).
 - The exit_zone-on-track-loss edge case is FIXED in edge/pipeline/zones.py.
+- Staff/visitor split: zone type `staff` + `actor_class` on sessions,
+  classified at ROLLUP time by zone dominance (scripts/rollup.py). Staff are
+  excluded from visitor metrics; hourly `staff_sessions`/`staff_dwell_s`.
+  Migration 003 written; apply it live before relying on the split.
+- First real CCTV run: SIMS counter clips (data/samples/a|b|c.MP4) with
+  edge/config.sims.yaml; classification verified visually.
 
 ## Roadmap (phases have exit criteria — see docs/PHASES.md)
 

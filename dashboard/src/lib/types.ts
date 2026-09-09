@@ -16,6 +16,9 @@ export interface HourlyMetric {
   queue_abandon_rate: number; // 0..1
   zone_dwell: Record<string, ZoneDwellStat>;
   anomalies: number;
+  /** Staff presence (sessions classified as staff by zone dominance). Optional until 003 is applied. */
+  staff_sessions?: number;
+  staff_dwell_s?: number;
 }
 
 /** One day of rolled-up metrics (aggregated from site_metrics_hourly). */
@@ -62,6 +65,7 @@ export const ZONE_TYPES = [
   "queue",
   "restricted",
   "loading",
+  "staff", // staff-only floor: sessions dominated by it are excluded from visitor metrics
 ] as const;
 
 export type ZoneType = (typeof ZONE_TYPES)[number];

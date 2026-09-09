@@ -1,0 +1,42 @@
+# SIMS counter camera — first real CCTV footage (data/samples/a|b|c.MP4).
+# Camera looks along an L-shaped counter. Customers stand in front of it
+# (bottom-right of frame); staff work behind it (left aisle with the sink,
+# and the back area behind the glass). The two zones share one boundary
+# that runs just below the counter top, so a person cut off by the counter
+# still anchors on the staff side.
+#
+# IDs are the LIVE Supabase site/camera/zone IDs (seeded 2026-09-09). Run:
+#   python edge/pipeline/main.py --config edge/config.sims.yaml \
+#       --video data/samples/a.MP4 --buffer sims_a.db
+#   python scripts/rollup_outbox.py sims_a.db edge/config.sims.yaml
+site_id: "df49ff15-9c26-4e48-99fd-d6daf2e25e43"        # SIMS Showroom (live)
+
+camera:
+  camera_id: "1861f79a-7553-4ab3-b747-4086acec0cd6"    # entrance camera (live)
+  rtsp_url: "unused-in-video-mode"
+  zones:
+    - zone_id: "488cabd7-13f4-4793-ad3c-7c116dd097c2"   # live zones.zone_id
+      name: "staff-area"
+      type: "staff"
+      polygon: [[0.00, 0.00], [1.00, 0.00], [1.00, 0.36], [0.62, 0.52],
+                [0.33, 0.72], [0.28, 1.00], [0.00, 1.00]]
+    - zone_id: "4ad2d923-d9de-4551-babb-267ad3e24f5a"   # live zones.zone_id
+      name: "counter"
+      type: "counter"
+      polygon: [[0.28, 1.00], [0.33, 0.72], [0.62, 0.52], [1.00, 0.36],
+                [1.00, 1.00]]
+
+model:
+  weights: "yolo11n.pt"
+  target_fps: 8
+  conf: 0.35
+
+events:
+  dwell_thresholds_s: [5, 10, 20]
+
+buffer:
+  sqlite_path: "sims_outbox.db"
+
+supabase:
+  url: "https://ohbwlkdwyqxtfqumqjxz.supabase.co"
+  service_key_env: "SUPABASE_SERVICE_KEY"

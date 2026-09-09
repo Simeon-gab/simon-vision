@@ -1,5 +1,6 @@
 import sys, pathlib, sqlite3, json
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
+import rollup
 from rollup import build_sessions, build_hourly, count_anomalies
 
 
@@ -60,3 +61,46 @@ def test_anomalies_counted_per_hour():
     # 23:00 row exists purely from the anomaly — no session started that hour
     h23 = next(m for m in hourly if m["hour"] == "23:00")
     assert h23["traffic_in"] == 0
+
+
+STAFF = "33333333-0000-0000-0000-000000000009"
+
+
+def test_staff_zone_dominance_sets_actor_class_and_splits_hourly(monkeypatch):
+    monkeypatch.setitem(rollup.ZONE_NAMES, STAFF, "staff-area")
+    monkeypatch.setattr(rollup, "ZONE_TYPES", {STAFF: "staff"})
+    db = _mkdb()
+    # Staff: whole visit behind the counter
+    _ev(db, "st", "enter_site", "2026-08-01T10:00:00")
+    _ev(db, "st", "enter_zone", "2026-08-01T10:00:00", STAFF)
+    _ev(db, "st", "exit_zone", "2026-08-01T10:30:00", STAFF, {"dwell_s": 1800})
+    _ev(db, "st", "exit_site", "2026-08-01T10:30:00")
+    # Visitor: reaches the counter, briefly leans into the staff zone
+    _ev(db, "v1", "enter_site", "2026-08-01T10:05:00")
+    _ev(db, "v1", "enter_zone", "2026-08-01T10:05:00", COUNTER)
+    _ev(db, "v1", "exit_zone", "2026-08-01T10:07:00", COUNTER, {"dwell_s": 120})
+    _ev(db, "v1", "enter_zone", "2026-08-01T10:07:00", STAFF)
+    _ev(db, "v1", "exit_zone", "2026-08-01T10:07:10", STAFF, {"dwell_s": 10})
+    _ev(db, "v1", "exit_site", "2026-08-01T10:07:10")
+    # Visitor with no zone dwell at all stays a visitor
+    _ev(db, "v2", "enter_site", "2026-08-01T10:20:00")
+    _ev(db, "v2", "exit_site", "2026-08-01T10:21:00")
+    db.commit()
+
+    by_id = {s["track_id"]: s for s in build_sessions(db)}
+    assert by_id["st"]["actor_class"] == "staff"
+    assert by_id["v1"]["actor_class"] == "visitor"
+    assert by_id["v2"]["actor_class"] == "visitor"
+
+    h = build_hourly(list(by_id.values()))[0]
+    assert h["traffic_in"] == 2                 # staff excluded from traffic
+    assert h["staff_sessions"] == 1
+    assert h["staff_dwell_s"] == 1800
+    assert h["counter_reach_rate"] == 0.5       # v1 of the two visitors
+    assert "staff-area" not in h["zone_dwell"] or h["zone_dwell"]["staff-area"]["visits"] == 1
+
+
+def test_classify_actor_threshold():
+    assert rollup.classify_actor({"a": 50, "b": 50}, 50) == "staff"   # exactly 50%
+    assert rollup.classify_actor({"a": 60, "b": 40}, 40) == "visitor"
+    assert rollup.classify_actor({}, 0) == "visitor"

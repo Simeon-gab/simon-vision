@@ -7,6 +7,8 @@ Schema, simulator, rollups. Exit: data model stable, metrics correct. MET 2026-0
 Step 1: recorded video (validated on sample footage; SIMS footage next).
 Step 2: live RTSP — continuous run, reconnects, dropped-frame monitoring.
 Include: after-hours anomaly alerts (near-free on this pipeline).
+Include: `staff` zone type + session actor_class so staff never count as
+visitors (built 2026-09-09; see docs/VISION_INTELLIGENCE.md s.4).
 Exit: one week of production data; counts match manual spot checks.
 Est: 2–3 weeks.
 

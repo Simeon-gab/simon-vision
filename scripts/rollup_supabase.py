@@ -20,6 +20,27 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import rollup
 from sync_once import load_env_file, ROOT
 
+MIGRATION_003_SESSION_COLS = ("actor_class",)
+MIGRATION_003_HOURLY_COLS = ("staff_sessions", "staff_dwell_s")
+
+
+def upsert_with_fallback(client, table, rows, on_conflict, optional_cols):
+    """Upsert rows; if the live schema lacks the optional columns (migration
+    not applied yet), retry without them and warn. Never silently drops
+    data the schema *can* hold."""
+    try:
+        client.table(table).upsert(rows, on_conflict=on_conflict).execute()
+        return
+    except Exception as e:  # postgrest APIError carries the message
+        msg = str(e)
+        if not any(c in msg for c in optional_cols):
+            raise
+    print(f"WARNING: {table} lacks {optional_cols} -> apply "
+          f"supabase/migrations/003_staff_zone_actor_class.sql. "
+          f"Upserting without them; staff/visitor split NOT stored.")
+    stripped = [{k: v for k, v in r.items() if k not in optional_cols} for r in rows]
+    client.table(table).upsert(stripped, on_conflict=on_conflict).execute()
+
 
 def main():
     load_env_file(ROOT / ".env")
@@ -34,8 +55,10 @@ def main():
     client = create_client(url, key)
 
     # Zone names for session journeys come from config (the zones table).
-    zones = client.table("zones").select("zone_id,name").eq("site_id", site_id).execute()
+    zones = (client.table("zones").select("zone_id,name,zone_type")
+             .eq("site_id", site_id).execute())
     rollup.ZONE_NAMES = {z["zone_id"]: z["name"] for z in zones.data}
+    rollup.ZONE_TYPES = {z["zone_id"]: z["zone_type"] for z in zones.data}
 
     days = int(sys.argv[1]) if len(sys.argv) > 1 else 35
     since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
@@ -63,48 +86,50 @@ def main():
     sessions = rollup.build_sessions(db)
     hourly = rollup.build_hourly(sessions, anomalies=rollup.count_anomalies(db))
 
-    if sessions:
-        client.table("visitor_sessions").upsert(
-            [
-                {
-                    "site_id": site_id,
-                    "track_id": s["track_id"],
-                    "entry_time": s["entry"],
-                    "exit_time": s["exit"],
-                    "total_dwell_s": s["total_dwell_s"],
-                    "zone_sequence": s["zone_sequence"],
-                    "zone_dwell": s["zone_dwell"],
-                    "queued": s["queued"],
-                    "queue_wait_s": s["queue_wait_s"],
-                    "abandoned_queue": s["abandoned_queue"],
-                    "engaged_by_staff": s["engaged_by_staff"],
-                    "time_to_engagement_s": s["time_to_engagement_s"],
-                }
-                for s in sessions
-            ],
-            on_conflict="site_id,track_id,entry_time",
-        ).execute()
-
-    if hourly:
-        client.table("site_metrics_hourly").upsert(
-            [
-                {
-                    "site_id": site_id,
-                    "hour": m["hour_iso"],
-                    "traffic_in": m["traffic_in"],
-                    "traffic_out": m["traffic_in"],
-                    "unique_visitors": m["traffic_in"],
-                    "avg_dwell_s": m["avg_dwell_s"],
-                    "zone_dwell": m["zone_dwell"],
-                    "counter_reach_rate": m["counter_reach_rate"],
-                    "walkout_rate": m["walkout_rate"],
-                    "queue_abandon_rate": m["queue_abandon_rate"],
-                    "anomalies": m["anomalies"],
-                }
-                for m in hourly
-            ],
-            on_conflict="site_id,hour",
-        ).execute()
+    # Columns added by migration 003. If the live schema is behind, upsert
+    # without them and say so loudly instead of failing the scheduled job.
+    session_rows = [
+        {
+            "site_id": site_id,
+            "track_id": s["track_id"],
+            "entry_time": s["entry"],
+            "exit_time": s["exit"],
+            "total_dwell_s": s["total_dwell_s"],
+            "zone_sequence": s["zone_sequence"],
+            "zone_dwell": s["zone_dwell"],
+            "queued": s["queued"],
+            "queue_wait_s": s["queue_wait_s"],
+            "abandoned_queue": s["abandoned_queue"],
+            "engaged_by_staff": s["engaged_by_staff"],
+            "time_to_engagement_s": s["time_to_engagement_s"],
+            "actor_class": s["actor_class"],
+        }
+        for s in sessions
+    ]
+    hourly_rows = [
+        {
+            "site_id": site_id,
+            "hour": m["hour_iso"],
+            "traffic_in": m["traffic_in"],
+            "traffic_out": m["traffic_in"],
+            "unique_visitors": m["traffic_in"],
+            "avg_dwell_s": m["avg_dwell_s"],
+            "zone_dwell": m["zone_dwell"],
+            "counter_reach_rate": m["counter_reach_rate"],
+            "walkout_rate": m["walkout_rate"],
+            "queue_abandon_rate": m["queue_abandon_rate"],
+            "anomalies": m["anomalies"],
+            "staff_sessions": m["staff_sessions"],
+            "staff_dwell_s": m["staff_dwell_s"],
+        }
+        for m in hourly
+    ]
+    if session_rows:
+        upsert_with_fallback(client, "visitor_sessions", session_rows,
+                             "site_id,track_id,entry_time", MIGRATION_003_SESSION_COLS)
+    if hourly_rows:
+        upsert_with_fallback(client, "site_metrics_hourly", hourly_rows,
+                             "site_id,hour", MIGRATION_003_HOURLY_COLS)
 
     print(f"rolled up {len(events.data)} events -> "
           f"{len(sessions)} sessions, {len(hourly)} hourly rows")

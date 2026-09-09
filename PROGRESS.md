@@ -123,7 +123,50 @@
   - Camera resolution is 640x360 (sub-stream). Fine for yolo11n; ask for the
     recorder model to get the RTSP main/sub-stream URL.
 
+- docs/VISION_INTELLIGENCE.md written (2026-09-09): SIMON-specific rewrite of
+  the GPT-6 Astra guide. Defines actor classes (customer/staff/vehicle/goods/
+  livestock), the new read-only Business Context layer (POS, inventory, rota,
+  deliveries, expense logs) SIMON joins rollups against, an insight catalogue
+  per vertical (retail, warehouse, manufacturing, farm), the grounding
+  contract, validation metrics that replace mAP, action tiers, and roadmap
+  deltas (staff zone type + actor_class now; zone metadata in P3; connectors
+  in P5; Phase 7 site templates).
+
+- Staff zone type + actor_class BUILT (2026-09-09):
+  - Edge: zones typed `staff` pass through unchanged (edge stays dumb).
+  - Rollup (scripts/rollup.py): `ZONE_TYPES` map + `classify_actor()`;
+    a session with >= 50% of its zone dwell in staff zones is `staff`.
+    Staff are excluded from traffic_in/rates; new hourly `staff_sessions`,
+    `staff_dwell_s`. rollup_supabase.py reads zone_type from the zones table
+    and upserts the new columns, falling back (with a WARNING) if 003 is
+    not applied yet so the 15-min job never breaks.
+  - Schema: supabase/migrations/003_staff_zone_actor_class.sql (zone_type
+    'staff', visitor_sessions.actor_class, hourly staff columns).
+    APPLIED LIVE 2026-09-09 via the Supabase connector once the user
+    re-connected it to the owning account (project renamed "Simon-Vision").
+    Live zones seeded for the entrance camera: staff-area
+    (488cabd7-13f4-4793-ad3c-7c116dd097c2, type staff) and counter
+    (4ad2d923-d9de-4551-babb-267ad3e24f5a). edge/config.sims.yaml now
+    carries the live IDs.
+  - LIVE E2E with the split: a.MP4 -> 31 events -> sync_once -> Supabase ->
+    rollup_supabase (no fallback warnings) -> visitor_sessions rows show
+    actor_class visitor x3 / staff x3; site_metrics_hourly 11:00 row shows
+    traffic_in=3, staff_sessions=3, staff_dwell_s=7, counter_reach=100%.
+  - Dashboard: "staff" in ZONE_TYPES; HourlyMetric gains optional
+    staff_sessions/staff_dwell_s. tsc clean.
+  - Dev tool: scripts/rollup_outbox.py <outbox.db> <config.yaml> rolls up a
+    --video outbox with real zone names/types and prints actor classes.
+  - edge/config.sims.yaml: SIMS counter camera, `staff-area` behind the
+    counter + `counter` in front, boundary just under the counter top.
+  - Validated on the three SIMS clips: a.MP4 -> 3 visitors (in front) +
+    the occluded person behind the counter as staff (ids 4/5/6);
+    b.MP4 -> 1 visitor + the hat-wearing man classified staff at 70%
+    (he walks behind the counter to the sink); c.MP4 -> hairnet staff 88%.
+    Hourly: visitors=3/1/0, staff_sessions=3/1/1. No staff counted as traffic.
+  - Tests: 24 passing (2 new in tests/test_rollup.py).
+
 ## Next
+- [x] Migration 003 applied live; staff-area + counter zones seeded (2026-09-09)
 - [x] Run pipeline on SIMS footage (3 counter-cam DVR clips, 2026-09-08)
 - [ ] Get longer SIMS exports (>= 2 min, showroom-floor camera) for dwell/session checks
 - [ ] Staff-area zone exclusion so staff behind the counter aren't counted as visitors

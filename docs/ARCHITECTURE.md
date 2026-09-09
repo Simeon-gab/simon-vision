@@ -30,3 +30,8 @@ Dashboard (Phase 3) and SIMON (Phase 5). Rollups only, never raw events.
 L1 Detection (P2) | L2 Tracking (P2) | L3 Re-ID (P6) | L4 Pose (P6)
 L5 Action (P6) | L6 Zones (P2) | L7 Events (P2) | L8 Analytics (P1, done)
 L9 Business Intelligence = SIMON (P5)
+
+See docs/VISION_INTELLIGENCE.md for the intelligence layer: actor classes
+(staff/customer/vehicle/goods), the business-context connectors SIMON joins
+against, the per-vertical insight catalogue (retail, warehouse, factory,
+farm), the grounding contract and action tiers.

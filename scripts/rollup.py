@@ -22,6 +22,21 @@ ZONE_NAMES = {
     "33333333-0000-0000-0000-000000000006": "queue",
 }
 
+# zone_id -> zone_type. Only 'staff' matters to the rollup today; anything
+# unmapped is treated as customer-facing floor.
+ZONE_TYPES: dict[str, str] = {}
+
+# A session whose zone dwell is at least this fraction inside staff-typed
+# zones is classified as staff. Role-by-place, per visit — never identity.
+STAFF_DOMINANCE = 0.5
+
+
+def classify_actor(zone_dwell: dict, staff_dwell_s: float) -> str:
+    total = sum(zone_dwell.values())
+    if total > 0 and staff_dwell_s / total >= STAFF_DOMINANCE:
+        return "staff"
+    return "visitor"
+
 
 def build_sessions(db):
     rows = db.execute(
@@ -36,9 +51,10 @@ def build_sessions(db):
             "zone_sequence": [], "zone_dwell": defaultdict(int),
             "queued": False, "queue_wait_s": None, "abandoned_queue": False,
             "engaged_by_staff": False, "time_to_engagement_s": None,
-            "reached_counter": False,
+            "reached_counter": False, "staff_dwell_s": 0,
         })
         zname = ZONE_NAMES.get(zone_id)
+        ztype = ZONE_TYPES.get(zone_id, "display")
 
         if etype == "enter_site":
             s["entry"] = ts
@@ -51,6 +67,8 @@ def build_sessions(db):
                 s["reached_counter"] = True
         elif etype == "exit_zone" and zname:
             s["zone_dwell"][zname] += meta.get("dwell_s", 0)
+            if ztype == "staff":
+                s["staff_dwell_s"] += meta.get("dwell_s", 0)
         elif etype == "queue_join":
             s["queued"] = True
         elif etype == "queue_leave":
@@ -68,11 +86,13 @@ def build_sessions(db):
             continue
         entry = datetime.fromisoformat(s["entry"])
         exit_ = datetime.fromisoformat(s["exit"]) if s["exit"] else None
+        zone_dwell = dict(s["zone_dwell"])
         out.append({
             **s,
             "entry_dt": entry,
             "total_dwell_s": int((exit_ - entry).total_seconds()) if exit_ else None,
-            "zone_dwell": dict(s["zone_dwell"]),
+            "zone_dwell": zone_dwell,
+            "actor_class": classify_actor(zone_dwell, s["staff_dwell_s"]),
         })
     return out
 
@@ -92,11 +112,17 @@ def build_hourly(sessions, anomalies=None):
     hours = defaultdict(lambda: {
         "traffic_in": 0, "dwells": [], "reached_counter": 0,
         "walkouts": 0, "queued": 0, "abandoned": 0,
+        "staff_sessions": 0, "staff_dwell_s": 0,
         "zone_dwell": defaultdict(lambda: {"visits": 0, "total_s": 0}),
     })
     for s in sessions:
         h = s["entry_dt"].replace(minute=0, second=0, microsecond=0)
         m = hours[h]
+        if s.get("actor_class") == "staff":
+            # Staff never count as traffic; their presence is its own metric.
+            m["staff_sessions"] += 1
+            m["staff_dwell_s"] += int(s["total_dwell_s"] or 0)
+            continue
         m["traffic_in"] += 1
         if s["total_dwell_s"]:
             m["dwells"].append(s["total_dwell_s"])
@@ -122,6 +148,8 @@ def build_hourly(sessions, anomalies=None):
             "hour_iso": h.isoformat(),   # full timestamp, for DB upserts
             "anomalies": anomalies.get(h, 0),
             "traffic_in": n,
+            "staff_sessions": m["staff_sessions"],
+            "staff_dwell_s": m["staff_dwell_s"],
             "avg_dwell_s": int(sum(m["dwells"]) / len(m["dwells"])) if m["dwells"] else 0,
             "counter_reach_rate": round(m["reached_counter"] / n, 3) if n else 0,
             "walkout_rate": round(m["walkouts"] / n, 3) if n else 0,
