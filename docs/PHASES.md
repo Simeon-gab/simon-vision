@@ -18,7 +18,8 @@ all applied live and backward compatible.
 - After-hours + restricted-zone anomalies: DONE (now also raise alerts).
 - `staff` zone type + actor_class: DONE (2026-09-09).
 Exit criteria: one week of production data; counts match manual spot
-checks. NOT MET. Needs: recorder brand/model -> RTSP URL, an edge box on
+checks (measure with scripts/spot_check.py: >= 10 checks, median abs
+error <= 10%). NOT MET. Needs: recorder brand/model -> RTSP URL, an edge box on
 the site LAN (edge/deploy/install.sh + doctor.py are ready), longer
 showroom-floor footage for dwell/session checks.
 
@@ -48,8 +49,10 @@ showroom-floor footage for dwell/session checks.
 Exit criteria: unattended operation; failures auto-detected. Detection
 side MET (silent camera, stream stall, sync lag, anomalies all alert).
 Unattended operation is unproven until the box runs a week on site.
-Not done: dashboard hosting (Vercel, when a public URL is wanted), RLS
-policies for a multi-tenant future (service-key-only posture today).
+Dashboard hosting: on the edge box via install.sh --with-dashboard (LAN,
+password-gated); a public URL would need a reverse proxy/VPN, never a
+hosting provider holding the service key. Raw-data retention: daily purge
+(migration 009). Not done: RLS policies for a multi-tenant future.
 
 ## Phase 5 — SIMON Integration: STARTED
 - Read contract: `simon_site_summary(site_id, days)` RPC (migration 008),
@@ -62,8 +65,8 @@ policies for a multi-tenant future (service-key-only posture today).
   tiers).
 Remaining:
 1. SIMON side (the assistant, "Simon's Project" Supabase under the other
-   login): a tool that calls simon_site_summary with the service key and
-   answers only from its fields, quoting freshness and caveats.
+   login): add the tool in docs/SIMON_TOOL.md (definition, fields, rules)
+   and answer only from its response, quoting freshness and caveats.
 2. First business-context connector (sales/POS from SIMON's own
    transactions table) joined on site + hour -> conversion per zone.
 3. Answer audit: 20 sample questions checked against the rollups.

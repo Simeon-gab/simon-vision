@@ -43,9 +43,9 @@ never hardcode country/market assumptions.
 - `dashboard/` — Phase 3 Next.js app (overview with alerts + camera health,
   occupancy + weekday heatmap, trends, zone editor, cameras admin, password
   gate; demo data until Supabase env is set; see dashboard/README.md)
-- `docs/` — ARCHITECTURE.md, PHASES.md, VISION_INTELLIGENCE.md (SIMON
-  intelligence layer: actors, business-context joins, per-vertical insights,
-  grounding contract, action tiers)
+- `docs/` — ARCHITECTURE.md, PHASES.md (status per phase), VISION_INTELLIGENCE.md
+  (intelligence layer design), SIMON_TOOL.md (the assistant's tool contract),
+  validation/spot_checks.csv (Phase 2 exit measurements)
 - `data/samples/` — test footage
 
 ## Current status

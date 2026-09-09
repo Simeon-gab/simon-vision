@@ -1,0 +1,29 @@
+# Dashboard served from the edge box on the site LAN (http://<box>:3000).
+# Keeps the Supabase service key on hardware the business owns; no hosting
+# provider ever holds it. Installed by install.sh --with-dashboard.
+# Gate it: DASHBOARD_PASSWORD in /etc/simon-vision/dashboard.env.
+
+[Unit]
+Description=SIMON Vision dashboard (Next.js, LAN)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=simon
+Group=simon
+WorkingDirectory=/opt/simon-vision/dashboard
+EnvironmentFile=/etc/simon-vision/env
+EnvironmentFile=/etc/simon-vision/dashboard.env
+Environment=NODE_ENV=production
+Environment=PORT=3000
+ExecStart=/usr/bin/npm run start -- -p 3000
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

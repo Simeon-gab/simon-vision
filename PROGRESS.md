@@ -294,6 +294,21 @@
   - docs/PHASES.md rewritten with per-phase status, exit checks and the
     exact list of what only the site can unblock. Tests: 46 passing.
 
+- More unblocked work (2026-09-09, later):
+  - Retention (migration 009, applied): purge_old_data() deletes raw
+    vision_events > 90 d, heartbeats > 30 d, resolved alerts > 365 d;
+    rollups never purged. pg_cron job simon-purge daily 03:10 UTC.
+  - Dashboard on the edge box: install.sh --with-dashboard builds the
+    Next app on the box and installs simon-vision-dashboard.service
+    (port 3000, LAN, password-gated; env in /etc/simon-vision/
+    dashboard.env). Keeps the service key off any hosting provider.
+  - scripts/spot_check.py: records manual hourly counts vs rollups into
+    docs/validation/spot_checks.csv and reports the Phase 2 exit gate
+    (>= 10 checks, median abs error <= 10%). Tested.
+  - docs/SIMON_TOOL.md: the tool definition, response fields and grounding
+    rules for the SIMON assistant; scripts/simon_summary.py renders the
+    live summary the way a grounded answer must read (caveats first).
+
 ## Next
 - [ ] Alert delivery: create the Vault secrets in the SQL editor (see
       supabase/migrations/007_alert_delivery.sql header)
