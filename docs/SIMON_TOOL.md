@@ -49,6 +49,8 @@ client.rpc("simon_site_summary", {"p_site_id": SITE_ID, "p_days": 7}).execute().
 | `busiest_hour` | site-local hour with most arrivals, or null |
 | `by_day` | date, visitors, peak_occupancy, staff_sessions |
 | `zone_attention` | zone, visits, total_dwell_s, most attention first |
+| `patterns` | by_weekday (avg visitors per day, days in window), busiest_weekday, by_hour (avg visitors per day at that hour), busiest_hour_of_day |
+| `staffing` | staff_zone_configured, hours_with_traffic, hours_without_staff, coverage_gap_rate (null when no staff zone) |
 | `open_alerts` | kind, severity, camera, opened_at, acknowledged |
 | `caveats` | plain-English limits on the data; may be empty |
 

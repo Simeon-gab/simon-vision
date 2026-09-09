@@ -338,6 +338,15 @@
     the real analyst and checks tool use, voiced caveats and cost.
   - SIMON tests: 11 vision tests, typecheck clean.
 
+- simon_site_summary v3 (migration 011, applied): adds `patterns`
+  (avg visitors per weekday and per hour-of-day, busiest of each) and
+  `staffing` (customer hours with no staff session; coverage_gap_rate;
+  null + caveat when no staff zone exists). SIMON schema/prompt/tests
+  updated (optional fields, older projects still parse).
+- Note: the SIMON repo commit for the integration was made LOCALLY by me
+  (091049c) because the pasted cd with a Windows path failed in Git Bash
+  twice and the commits landed in this repo instead. User only pushes.
+
 ## Next
 - [ ] Deploy SIMON somewhere reachable, then create the Vault secret
       alert_webhook_url in the Vision project pointing at it
