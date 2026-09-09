@@ -21,7 +21,16 @@ NEXT_PUBLIC_SUPABASE_URL=https://YOUR-PROJECT.supabase.co
 SUPABASE_SERVICE_KEY=...        # server-side only
 SIMON_SITE_ID=<site uuid>
 SIMON_SITE_NAME=SIMS Showroom
+DASHBOARD_PASSWORD=...          # optional; when set, every page needs a sign-in
 ```
+
+## Access
+
+With `DASHBOARD_PASSWORD` set, `src/proxy.ts` redirects every page to
+`/login` until a session cookie (SHA-256 of the password) is present; `/logout`
+clears it. Rotating the password signs everyone out. Unset = open, for
+localhost only. Camera chips on the overview derive `offline` when the last
+heartbeat is older than 3 minutes, whatever the edge last reported.
 
 ## Dev
 

@@ -14,22 +14,25 @@ site:
   # Presence while closed emits anomaly events (metadata.kind: after_hours).
   # Zones with type "restricted" emit anomaly (kind: restricted_zone) on entry.
 
-camera:
-  camera_id: "1861f79a-7553-4ab3-b747-4086acec0cd6"    # "entrance"
+# One entry per camera. `python edge/run_site.py --config edge/config.yaml`
+# runs one pipeline process per camera (own outbox, own sync thread) and
+# restarts any that die. A single camera may also use a legacy `camera:` block.
+cameras:
+- camera_id: "1861f79a-7553-4ab3-b747-4086acec0cd6"    # "entrance"
   rtsp_url: "rtsp://user:pass@192.168.1.64:554/stream1"
   zones:
-    - zone_id: "REPLACE-ZONE-UUID"
-      name: "entrance"
-      type: "entrance"
-      polygon: [[0.05, 0.60], [0.30, 0.60], [0.30, 0.95], [0.05, 0.95]]   # normalized 0..1
-    - zone_id: "REPLACE-ZONE-UUID-2"
-      name: "e-bike-display"
-      type: "display"
-      polygon: [[0.35, 0.30], [0.75, 0.30], [0.75, 0.80], [0.35, 0.80]]
-    - zone_id: "REPLACE-ZONE-UUID-3"
-      name: "counter"
-      type: "counter"
-      polygon: [[0.78, 0.20], [0.98, 0.20], [0.98, 0.60], [0.78, 0.60]]
+      - zone_id: "REPLACE-ZONE-UUID"
+        name: "entrance"
+        type: "entrance"
+        polygon: [[0.05, 0.60], [0.30, 0.60], [0.30, 0.95], [0.05, 0.95]]   # normalized 0..1
+      - zone_id: "REPLACE-ZONE-UUID-2"
+        name: "e-bike-display"
+        type: "display"
+        polygon: [[0.35, 0.30], [0.75, 0.30], [0.75, 0.80], [0.35, 0.80]]
+      - zone_id: "REPLACE-ZONE-UUID-3"
+        name: "counter"
+        type: "counter"
+        polygon: [[0.78, 0.20], [0.98, 0.20], [0.98, 0.60], [0.78, 0.60]]
 
 model:
   weights: "yolo11n.pt"     # nano to start; bump to yolo11s if GPU allows

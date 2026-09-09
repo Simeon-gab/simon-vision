@@ -27,7 +27,8 @@ never hardcode country/market assumptions.
 ## Repo map
 
 - `edge/` — Python pipeline (detect -> track -> zones -> events -> buffer);
-  config_sync.py pulls zone config from Supabase with cache/yaml fallback
+  config_sync.py pulls zone config from Supabase with cache/yaml fallback;
+  run_site.py supervises one main.py process per camera (`cameras:` list)
   - `run_video_test.py` — Phase 2 Step 1 runner for recorded video
 - `supabase/migrations/` — schema: sites, cameras, zones, vision_events,
   visitor_sessions (actor_class), site_metrics_hourly, edge_heartbeats

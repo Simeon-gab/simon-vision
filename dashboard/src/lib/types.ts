@@ -47,12 +47,16 @@ export interface DailyMetric {
 
 export type DateRange = "today" | "7d" | "30d";
 
-export type HeartbeatStatus = "ok" | "degraded" | "camera_down" | "sync_lag";
+/** Edge-reported statuses plus two derived server-side: "offline" = last
+ *  heartbeat older than the stale threshold (box or link is dead, whatever
+ *  it last claimed); "no_heartbeat" = camera configured, never reported. */
+export type HeartbeatStatus = "ok" | "degraded" | "camera_down" | "sync_lag" | "offline" | "no_heartbeat";
 
 export interface CameraHeartbeat {
   camera_id: string;
   label: string;
-  ts: string; // ISO
+  ts: string | null; // ISO of the last heartbeat, null if none
+  age_s: number | null; // seconds since that heartbeat
   fps: number | null;
   buffer_depth: number;
   status: HeartbeatStatus;

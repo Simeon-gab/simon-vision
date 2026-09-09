@@ -3,7 +3,7 @@
 // Server-side only: uses the service key from env, never shipped to client.
 
 import { createClient } from "@supabase/supabase-js";
-import type { CameraHeartbeat, DailyMetric, DashboardData, HourlyMetric, WeekPatternCell } from "../types";
+import type { CameraHeartbeat, DailyMetric, DashboardData, HeartbeatStatus, HourlyMetric, WeekPatternCell } from "../types";
 
 /** YYYY-MM-DD in the server's local timezone (site TZ on the edge box /
  *  dev machine). Never derive this from toISOString(): that is UTC, and for
@@ -77,6 +77,16 @@ function aggregateDaily(hourly: HourlyMetric[]): DailyMetric[] {
   });
 }
 
+/** A heartbeat older than this means the edge box is not talking, no matter
+ *  what its last status said. Edge sends one every 60 s. */
+export const HEARTBEAT_STALE_S = 180;
+
+export function deriveStatus(reported: HeartbeatStatus | null, ageS: number | null): HeartbeatStatus {
+  if (reported === null || ageS === null) return "no_heartbeat";
+  if (ageS > HEARTBEAT_STALE_S) return "offline";
+  return reported;
+}
+
 export async function getSupabaseDashboardData(): Promise<DashboardData> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   const key = process.env.SUPABASE_SERVICE_KEY!;
@@ -88,7 +98,7 @@ export async function getSupabaseDashboardData(): Promise<DashboardData> {
   const monthStart = new Date(dayStart);
   monthStart.setDate(monthStart.getDate() - 29);
 
-  const [metrics, beats] = await Promise.all([
+  const [metrics, beats, cams] = await Promise.all([
     db
       .from("site_metrics_hourly")
       .select("*")
@@ -100,25 +110,35 @@ export async function getSupabaseDashboardData(): Promise<DashboardData> {
       .select("*")
       .eq("site_id", siteId)
       .order("ts", { ascending: false })
-      .limit(20),
+      .limit(50),
+    db.from("cameras").select("camera_id,label,active").eq("site_id", siteId).order("created_at"),
   ]);
 
   if (metrics.error) throw metrics.error;
   if (beats.error) throw beats.error;
+  if (cams.error) throw cams.error;
 
-  // Latest heartbeat per camera.
-  const latest = new Map<string, CameraHeartbeat>();
+  // One chip per configured camera, joined to its latest heartbeat. A
+  // camera that stopped reporting shows "offline" even if its last row
+  // said "ok"; one that never reported shows "no_heartbeat".
+  const now = Date.now();
+  const latestBeat = new Map<string, NonNullable<typeof beats.data>[number]>();
   for (const b of beats.data ?? []) {
-    if (!latest.has(b.camera_id)) {
-      latest.set(b.camera_id, {
-        camera_id: b.camera_id,
-        label: b.camera_id?.slice(0, 8) ?? "camera",
-        ts: b.ts,
-        fps: b.fps,
-        buffer_depth: b.buffer_depth ?? 0,
-        status: b.status,
-      });
-    }
+    if (b.camera_id && !latestBeat.has(b.camera_id)) latestBeat.set(b.camera_id, b);
+  }
+  const latest = new Map<string, CameraHeartbeat>();
+  for (const c of (cams.data ?? []).filter((c) => c.active !== false)) {
+    const b = latestBeat.get(c.camera_id);
+    const ageS = b ? Math.max(0, Math.round((now - new Date(b.ts).getTime()) / 1000)) : null;
+    latest.set(c.camera_id, {
+      camera_id: c.camera_id,
+      label: c.label ?? c.camera_id.slice(0, 8),
+      ts: b?.ts ?? null,
+      age_s: ageS,
+      fps: b?.fps ?? null,
+      buffer_depth: b?.buffer_depth ?? 0,
+      status: deriveStatus(b ? (b.status as HeartbeatStatus) : null, ageS),
+    });
   }
 
   const all = (metrics.data ?? []) as HourlyMetric[];

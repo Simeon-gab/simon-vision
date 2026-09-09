@@ -216,7 +216,28 @@
   - Verified live via curl (browser extension unresponsive): peak 3,
     busiest hour 11:00, busiest weekday Thu. Tests: 33 passing, tsc clean.
 
+- PHASE 4 KICKOFF (2026-09-09), the parts that need no hardware:
+  - Stale heartbeats: dashboard camera chips are now one per configured
+    camera (cameras table), joined to the latest heartbeat. Older than 3 min
+    => "Edge silent" (critical) whatever the edge last reported; never
+    reported => "No heartbeat". Age shown when >= 90 s. Before this a dead
+    box kept showing "Online" forever.
+  - Multi-camera: config.yaml takes a `cameras:` list (legacy `camera:`
+    still works). main.py --camera <id> selects one; with several cameras
+    each gets its own outbox (<stem>-<id8>.db). edge/run_site.py supervises
+    one process per camera with exponential restart backoff (2..60 s, reset
+    after 2 min healthy) and forwards SIGINT/SIGTERM for clean exits.
+  - Auth gate: DASHBOARD_PASSWORD env enables src/proxy.ts (Next 16 proxy):
+    every page redirects to /login until the session cookie (SHA-256 of the
+    password, httpOnly, 30 d) is set; /logout clears it. Unset = open (dev).
+    Verified with curl on a gated instance: 307 -> /login without/with bad
+    cookie, 200 with the right cookie, /logout clears.
+  - Tests: 39 passing (6 new in tests/test_multicam.py). tsc clean.
+
 ## Next
+- [ ] Phase 4 remaining: edge deploy packaging (systemd unit + install
+      script), rollup to a cloud job (pg_cron), heartbeat alert channel
+      (email/push when a camera goes silent), structured logging
 - [x] left/right test zones retired (active=false) on the entrance camera;
       edge now loads "2 zones from supabase". Retire path verified at DB
       level; the editor's Remove+Save click-through is still to be eyeballed

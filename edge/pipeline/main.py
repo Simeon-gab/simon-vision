@@ -54,6 +54,34 @@ def load_dotenv_if_present(path: str) -> None:
         pass
 
 
+def select_camera(cfg: dict, camera_id: str | None = None) -> dict:
+    """Normalise single-camera (`camera:`) and multi-camera (`cameras:`)
+    configs into one with `cfg["camera"]` set. With several cameras each
+    process gets its own outbox: <sqlite_path stem>-<id8><ext>."""
+    cams = cfg.get("cameras")
+    if cams:
+        if camera_id:
+            matches = [c for c in cams if c["camera_id"] == camera_id]
+            if not matches:
+                raise SystemExit(f"--camera {camera_id} not in config "
+                                 f"({', '.join(c['camera_id'] for c in cams)})")
+            cam = matches[0]
+        elif len(cams) == 1:
+            cam = cams[0]
+        else:
+            raise SystemExit("config lists several cameras: pass --camera <id> "
+                             "or run edge/run_site.py")
+        cfg = dict(cfg)
+        cfg["camera"] = cam
+        if len(cams) > 1:
+            root, ext = os.path.splitext(cfg["buffer"]["sqlite_path"])
+            cfg["buffer"] = {**cfg["buffer"],
+                             "sqlite_path": f"{root}-{cam['camera_id'][:8]}{ext or '.db'}"}
+    elif "camera" not in cfg:
+        raise SystemExit("config needs a `camera:` block or a `cameras:` list")
+    return cfg
+
+
 def build(cfg, buffer_path: str | None = None, local_zones: bool = False):
     from ultralytics import YOLO
     cam = cfg["camera"]
@@ -239,11 +267,12 @@ def main():
     ap.add_argument("--config", default="config.yaml")
     ap.add_argument("--video", help="run a recorded file instead of live RTSP")
     ap.add_argument("--buffer", help="override buffer sqlite path")
+    ap.add_argument("--camera", help="camera_id to run when the config lists several")
     ap.add_argument("--local-zones", action="store_true",
                     help="use the zones block in the config file; skip Supabase/cache")
     args = ap.parse_args()
 
-    cfg = load_config(args.config)
+    cfg = select_camera(load_config(args.config), args.camera)
     # .env in the repo root (two levels above edge/pipeline) or next to the config.
     here = os.path.dirname(os.path.abspath(__file__))
     for candidate in (os.path.join(here, "..", "..", ".env"),

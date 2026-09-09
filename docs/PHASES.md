@@ -17,8 +17,9 @@ Next.js views over rollups; polygon zone editor pushing config to edge
 (DONE 2026-09-09: editor saves to Supabase, edge pulls + hot-swaps).
 Exit: non-developers configure cameras; metrics near-real-time. Est: 2–3 weeks.
 
-## Phase 4 — Production Hardening
-Multi-camera, heartbeat alerting, auth, security, deployment, logging.
+## Phase 4 — Production Hardening (STARTED 2026-09-09)
+Multi-camera (done: run_site.py), heartbeat staleness on dashboard (done),
+password gate (done), alert channel, deployment, cloud rollup job, logging.
 Exit: unattended operation; failures auto-detected. Est: 1.5–2 weeks.
 
 ## Phase 5 — SIMON Integration
