@@ -19,6 +19,17 @@ export interface HourlyMetric {
   /** Staff presence (sessions classified as staff by zone dominance). Optional until 003 is applied. */
   staff_sessions?: number;
   staff_dwell_s?: number;
+  /** Max visitors on site at once within the hour. Optional until 005 is applied. */
+  peak_occupancy?: number;
+}
+
+/** Average visitors for one (weekday, hour) cell over the last 30 days. */
+export interface WeekPatternCell {
+  weekday: number; // 0 = Monday … 6 = Sunday (site-local)
+  hour: number; // 0..23
+  avg_visitors: number;
+  /** Peak occupancy seen in that slot across the window. */
+  max_peak_occupancy: number;
 }
 
 /** One day of rolled-up metrics (aggregated from site_metrics_hourly). */
@@ -55,6 +66,8 @@ export interface DashboardData {
   /** Last 30 days (oldest first, today last). Pages slice to the range. */
   daily: DailyMetric[];
   heartbeats: CameraHeartbeat[];
+  /** Weekday x hour footfall pattern over the last 30 days (only slots with data). */
+  weekPattern: WeekPatternCell[];
   /** True when served from the built-in demo dataset (no Supabase configured). */
   demo: boolean;
 }

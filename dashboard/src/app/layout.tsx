@@ -34,6 +34,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/" className="text-sm text-ink-2 hover:text-ink-1">
               Overview
             </Link>
+            <Link href="/occupancy" className="text-sm text-ink-2 hover:text-ink-1">
+              Occupancy
+            </Link>
             <Link href="/trends" className="text-sm text-ink-2 hover:text-ink-1">
               Trends
             </Link>

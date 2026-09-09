@@ -21,7 +21,7 @@ import rollup
 from sync_once import load_env_file, ROOT
 
 MIGRATION_003_SESSION_COLS = ("actor_class",)
-MIGRATION_003_HOURLY_COLS = ("staff_sessions", "staff_dwell_s")
+MIGRATION_003_HOURLY_COLS = ("staff_sessions", "staff_dwell_s", "peak_occupancy")
 
 
 def upsert_with_fallback(client, table, rows, on_conflict, optional_cols):
@@ -121,6 +121,7 @@ def main():
             "anomalies": m["anomalies"],
             "staff_sessions": m["staff_sessions"],
             "staff_dwell_s": m["staff_dwell_s"],
+            "peak_occupancy": m["peak_occupancy"],
         }
         for m in hourly
     ]

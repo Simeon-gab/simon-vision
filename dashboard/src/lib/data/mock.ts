@@ -3,7 +3,7 @@
 // (NEXT_PUBLIC_SUPABASE_URL unset), and in tests/screenshots: same numbers
 // every render, so nothing flickers between refreshes.
 
-import type { CameraHeartbeat, DailyMetric, DashboardData, HourlyMetric } from "../types";
+import type { CameraHeartbeat, DailyMetric, DashboardData, HourlyMetric, WeekPatternCell } from "../types";
 
 // Small seeded PRNG (mulberry32) — deterministic, no deps.
 function rng(seed: number) {
@@ -81,8 +81,24 @@ export function getMockDashboardData(): DashboardData {
       queue_abandon_rate: Number((rand() * 0.15).toFixed(3)),
       zone_dwell,
       anomalies: 0,
+      // Peak concurrency runs well below arrivals: people overlap ~3-6 at a time.
+      peak_occupancy: Math.max(1, Math.round(traffic * (0.18 + rand() * 0.12))),
     };
   });
+
+  // Weekday x hour pattern: same weekly and hourly shapes as the daily strip.
+  const weekPattern: WeekPatternCell[] = [];
+  for (let weekday = 0; weekday < 7; weekday++) {
+    for (let i = 0; i < HOUR_SHAPE.length; i++) {
+      const base = WEEK_SHAPE[weekday] * HOUR_SHAPE[i] * 22;
+      weekPattern.push({
+        weekday,
+        hour: 9 + i,
+        avg_visitors: WEEK_SHAPE[weekday] ? Number((base + rand() * 3).toFixed(1)) : 0,
+        max_peak_occupancy: WEEK_SHAPE[weekday] ? Math.round(base * 0.3 + rand() * 2) : 0,
+      });
+    }
+  }
 
   const now = new Date().toISOString();
   const heartbeats: CameraHeartbeat[] = [
@@ -109,5 +125,5 @@ export function getMockDashboardData(): DashboardData {
   const last = daily[daily.length - 1];
   last.traffic_in = hourly.reduce((n, h) => n + h.traffic_in, 0);
 
-  return { siteName: "Demo showroom", date, hourly, daily, heartbeats, demo: true };
+  return { siteName: "Demo showroom", date, hourly, daily, heartbeats, weekPattern, demo: true };
 }

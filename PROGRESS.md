@@ -203,6 +203,19 @@
     dev server is running on the same laptop (was ~9 s idle). CPU
     contention, not the fetch; fine for validation.
 
+- OCCUPANCY VIEW built (2026-09-09): /occupancy page.
+  - Rollup: `peak_occupancy` per hour (migration 005, applied live) = max
+    concurrent visitors from session entry/exit overlap, staff excluded;
+    scripts/rollup.py peak_occupancy_by_hour(), tested.
+  - Data layer: `weekPattern` (weekday x hour avg visitors + max peak over
+    the 30-day window; missing slots count as 0) in both providers.
+  - UI: tiles (peak today, busiest hour, avg per open hour, busiest
+    weekday), peak-occupancy column chart, weekday x hour Heatmap
+    (sequential one-hue ramp mixed toward the surface, per-cell tooltip
+    with peak, direct label on max, table view). Nav link added.
+  - Verified live via curl (browser extension unresponsive): peak 3,
+    busiest hour 11:00, busiest weekday Thu. Tests: 33 passing, tsc clean.
+
 ## Next
 - [x] left/right test zones retired (active=false) on the entrance camera;
       edge now loads "2 zones from supabase". Retire path verified at DB
@@ -216,4 +229,4 @@
 - [ ] Point config.yaml at a real RTSP stream; continuous-run validation
       (reconnects, dropped-frame monitoring) -> week-long production data
 - [x] Dashboard zone-editor push-to-Supabase (2026-09-09)
-- [ ] Dashboard later: occupancy view, day-of-week patterns
+- [x] Dashboard occupancy view + weekday pattern (2026-09-09)

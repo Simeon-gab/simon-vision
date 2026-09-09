@@ -3,7 +3,7 @@
 // Server-side only: uses the service key from env, never shipped to client.
 
 import { createClient } from "@supabase/supabase-js";
-import type { CameraHeartbeat, DailyMetric, DashboardData, HourlyMetric } from "../types";
+import type { CameraHeartbeat, DailyMetric, DashboardData, HourlyMetric, WeekPatternCell } from "../types";
 
 /** YYYY-MM-DD in the server's local timezone (site TZ on the edge box /
  *  dev machine). Never derive this from toISOString(): that is UTC, and for
@@ -14,6 +14,34 @@ function localDateKey(d: Date): string {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+/** Weekday x hour averages over the window. Days with no row for a slot
+ *  count as zero visitors for that slot (closed or empty), so the average is
+ *  "visitors you can expect at that hour on that weekday". */
+export function weekPattern(hourly: HourlyMetric[], windowStart: Date, windowEnd: Date): WeekPatternCell[] {
+  const daysPerWeekday = new Array<number>(7).fill(0);
+  for (const d = new Date(windowStart); d <= windowEnd; d.setDate(d.getDate() + 1)) {
+    daysPerWeekday[(d.getDay() + 6) % 7] += 1;
+  }
+  const sum = new Map<string, { visitors: number; peak: number }>();
+  for (const h of hourly) {
+    const dt = new Date(h.hour);
+    const key = `${(dt.getDay() + 6) % 7}-${dt.getHours()}`;
+    const cur = sum.get(key) ?? { visitors: 0, peak: 0 };
+    cur.visitors += h.traffic_in;
+    cur.peak = Math.max(cur.peak, h.peak_occupancy ?? 0);
+    sum.set(key, cur);
+  }
+  return [...sum.entries()].map(([key, v]) => {
+    const [weekday, hour] = key.split("-").map(Number);
+    return {
+      weekday,
+      hour,
+      avg_visitors: daysPerWeekday[weekday] ? Number((v.visitors / daysPerWeekday[weekday]).toFixed(1)) : 0,
+      max_peak_occupancy: v.peak,
+    };
+  });
 }
 
 function aggregateDaily(hourly: HourlyMetric[]): DailyMetric[] {
@@ -102,6 +130,7 @@ export async function getSupabaseDashboardData(): Promise<DashboardData> {
     hourly: all.filter((h) => localDateKey(new Date(h.hour)) === todayKey),
     daily: aggregateDaily(all),
     heartbeats: [...latest.values()],
+    weekPattern: weekPattern(all, monthStart, dayStart),
     demo: false,
   };
 }

@@ -97,6 +97,36 @@ def build_sessions(db):
     return out
 
 
+def peak_occupancy_by_hour(sessions) -> dict:
+    """Max concurrent VISITORS per hour bucket, from session entry/exit
+    overlap. A session still open (no exit) counts only at its entry
+    instant; the next idempotent rollup run corrects it once it closes."""
+    from datetime import timedelta
+    peaks = defaultdict(int)
+    # Sweep per hour: +1 at entry, -1 at exit, sorted with exits first on ties.
+    per_hour = defaultdict(list)
+    for s in sessions:
+        if s.get("actor_class") == "staff":
+            continue
+        start = s["entry_dt"]
+        end = datetime.fromisoformat(s["exit"]) if s["exit"] else start
+        if end < start:
+            end = start
+        h = start.replace(minute=0, second=0, microsecond=0)
+        while h <= end:
+            h_end = h + timedelta(hours=1)
+            per_hour[h].append((max(start, h), +1))
+            per_hour[h].append((min(end, h_end), -1))
+            h = h_end
+    for h, marks in per_hour.items():
+        cur = peak = 0
+        for _, d in sorted(marks, key=lambda m: (m[0], m[1])):
+            cur += d
+            peak = max(peak, cur)
+        peaks[h] = peak
+    return dict(peaks)
+
+
 def count_anomalies(db):
     """Anomaly events per hour (they have no session semantics — a raw count
     feeds site_metrics_hourly.anomalies)."""
@@ -139,6 +169,7 @@ def build_hourly(sessions, anomalies=None):
             m["zone_dwell"][z]["total_s"] += d
 
     anomalies = anomalies or {}
+    peaks = peak_occupancy_by_hour(sessions)
     result = []
     for h in sorted(set(hours) | set(anomalies)):
         m = hours[h]
@@ -150,6 +181,7 @@ def build_hourly(sessions, anomalies=None):
             "traffic_in": n,
             "staff_sessions": m["staff_sessions"],
             "staff_dwell_s": m["staff_dwell_s"],
+            "peak_occupancy": peaks.get(h, 0),
             "avg_dwell_s": int(sum(m["dwells"]) / len(m["dwells"])) if m["dwells"] else 0,
             "counter_reach_rate": round(m["reached_counter"] / n, 3) if n else 0,
             "walkout_rate": round(m["walkouts"] / n, 3) if n else 0,

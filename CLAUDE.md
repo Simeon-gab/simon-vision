@@ -36,8 +36,9 @@ never hardcode country/market assumptions.
   rollup_supabase.py (the live job), rollup_outbox.py (dev: roll up a
   --video outbox with a config's zones, prints staff/visitor classes)
 - `tests/` — pytest; run with `python -m pytest tests/ -q`
-- `dashboard/` — Phase 3 Next.js app (started: overview + zone editor,
-  demo data until Supabase env is set; see dashboard/README.md)
+- `dashboard/` — Phase 3 Next.js app (overview, occupancy + weekday heatmap,
+  trends, zone editor with Supabase save; demo data until Supabase env is
+  set; see dashboard/README.md)
 - `docs/` — ARCHITECTURE.md, PHASES.md, VISION_INTELLIGENCE.md (SIMON
   intelligence layer: actors, business-context joins, per-vertical insights,
   grounding contract, action tiers)

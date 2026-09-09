@@ -104,3 +104,23 @@ def test_classify_actor_threshold():
     assert rollup.classify_actor({"a": 50, "b": 50}, 50) == "staff"   # exactly 50%
     assert rollup.classify_actor({"a": 60, "b": 40}, 40) == "visitor"
     assert rollup.classify_actor({}, 0) == "visitor"
+
+
+def test_peak_occupancy_counts_overlap_per_hour_and_excludes_staff():
+    db = _mkdb()
+    # 10:00-10:30, 10:10-10:40, 10:20-11:20  -> three overlap 10:20-10:30
+    _ev(db, "a", "enter_site", "2026-08-01T10:00:00"); _ev(db, "a", "exit_site", "2026-08-01T10:30:00")
+    _ev(db, "b", "enter_site", "2026-08-01T10:10:00"); _ev(db, "b", "exit_site", "2026-08-01T10:40:00")
+    _ev(db, "c", "enter_site", "2026-08-01T10:20:00"); _ev(db, "c", "exit_site", "2026-08-01T11:20:00")
+    # touching intervals do not overlap: exit at 11:20 == entry at 11:20
+    _ev(db, "d", "enter_site", "2026-08-01T11:20:00"); _ev(db, "d", "exit_site", "2026-08-01T11:50:00")
+    db.commit()
+    sessions = build_sessions(db)
+    sessions.append({**sessions[0], "track_id": "staff", "actor_class": "staff",
+                     "entry": "2026-08-01T10:00:00", "exit": "2026-08-01T11:59:00",
+                     "entry_dt": sessions[0]["entry_dt"]})
+    peaks = rollup.peak_occupancy_by_hour(sessions)
+    by_hour = {h.strftime("%H:00"): p for h, p in peaks.items()}
+    assert by_hour == {"10:00": 3, "11:00": 1}
+    hourly = build_hourly(sessions)
+    assert [m["peak_occupancy"] for m in hourly] == [3, 1]
