@@ -3,7 +3,7 @@
 // Server-side only: uses the service key from env, never shipped to client.
 
 import { createClient } from "@supabase/supabase-js";
-import type { CameraHeartbeat, DailyMetric, DashboardData, HeartbeatStatus, HourlyMetric, WeekPatternCell } from "../types";
+import type { Alert, CameraHeartbeat, DailyMetric, DashboardData, HeartbeatStatus, HourlyMetric, WeekPatternCell } from "../types";
 
 /** YYYY-MM-DD in the server's local timezone (site TZ on the edge box /
  *  dev machine). Never derive this from toISOString(): that is UTC, and for
@@ -98,7 +98,7 @@ export async function getSupabaseDashboardData(): Promise<DashboardData> {
   const monthStart = new Date(dayStart);
   monthStart.setDate(monthStart.getDate() - 29);
 
-  const [metrics, beats, cams] = await Promise.all([
+  const [metrics, beats, cams, openAlerts] = await Promise.all([
     db
       .from("site_metrics_hourly")
       .select("*")
@@ -112,7 +112,15 @@ export async function getSupabaseDashboardData(): Promise<DashboardData> {
       .order("ts", { ascending: false })
       .limit(50),
     db.from("cameras").select("camera_id,label,active").eq("site_id", siteId).order("created_at"),
+    db
+      .from("alerts")
+      .select("alert_id,kind,severity,camera_id,opened_at,acknowledged_at")
+      .eq("site_id", siteId)
+      .is("resolved_at", null)
+      .order("opened_at", { ascending: false })
+      .limit(50),
   ]);
+  if (openAlerts.error) throw openAlerts.error;
 
   if (metrics.error) throw metrics.error;
   if (beats.error) throw beats.error;
@@ -151,6 +159,16 @@ export async function getSupabaseDashboardData(): Promise<DashboardData> {
     daily: aggregateDaily(all),
     heartbeats: [...latest.values()],
     weekPattern: weekPattern(all, monthStart, dayStart),
+    alerts: (openAlerts.data ?? []).map(
+      (a): Alert => ({
+        alert_id: a.alert_id,
+        kind: a.kind,
+        severity: a.severity,
+        camera_label: a.camera_id ? (latest.get(a.camera_id)?.label ?? a.camera_id.slice(0, 8)) : null,
+        opened_at: a.opened_at,
+        acknowledged_at: a.acknowledged_at,
+      }),
+    ),
     demo: false,
   };
 }

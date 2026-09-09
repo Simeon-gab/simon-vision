@@ -254,9 +254,27 @@
     intended.
   - Tests: 43 passing (4 new in tests/test_deploy.py).
 
+- ALERTS built inside Supabase (2026-09-09), migration 006 applied live:
+  - Why in Supabase: a dead edge box cannot report itself, and the user
+    rules out third-party services. pg_cron (enabled) runs
+    check_edge_health() every minute; no secret leaves the project.
+  - `alerts` table: camera_silent (no heartbeat > 3 min or never; critical),
+    camera_down, sync_lag (from fresh heartbeat status; auto-resolve when
+    healthy), after_hours / restricted_zone (one alert per anomaly event,
+    keyed by source_event_id; open until acknowledged). One open incident
+    per camera per kind (partial unique index). RLS on, service-key only.
+  - Dashboard: AlertsPanel on the overview lists open alerts with age and
+    an Acknowledge action (anomaly alerts also resolve on ack; camera
+    alerts resolve only when the health check sees the camera back).
+  - Verified live: entrance camera (never reported) -> open camera_silent
+    alert; cron job simon-edge-health active. Auto-resolve and anomaly
+    paths verified in rolled-back transactions. tsc clean.
+  - Delivery channel (email/Telegram/WhatsApp) still needs a provider
+    decision; it will read this table (pg_net from Supabase, key in Vault).
+
 ## Next
-- [ ] Phase 4 remaining: heartbeat alert channel (email/push when a camera
-      goes silent; needs a provider decision), structured logging
+- [ ] Phase 4 remaining: alert DELIVERY channel (provider decision), structured
+      logging on the edge
 - [x] left/right test zones retired (active=false) on the entrance camera;
       edge now loads "2 zones from supabase". Retire path verified at DB
       level; the editor's Remove+Save click-through is still to be eyeballed

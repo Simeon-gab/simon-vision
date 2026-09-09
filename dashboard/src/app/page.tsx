@@ -8,6 +8,7 @@ import { StatusStrip } from "@/components/StatusStrip";
 import { MetricsTable } from "@/components/MetricsTable";
 import { DailyTable } from "@/components/DailyTable";
 import { RangeFilter } from "@/components/RangeFilter";
+import { AlertsPanel } from "@/components/AlertsPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -104,6 +105,8 @@ export default async function OverviewPage({
           <StatusStrip heartbeats={data.heartbeats} />
         </div>
       </div>
+
+      <AlertsPanel alerts={data.alerts} live={!data.demo} />
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         <StatTile

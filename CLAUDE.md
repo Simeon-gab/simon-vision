@@ -32,7 +32,8 @@ never hardcode country/market assumptions.
   doctor.py is the site-visit preflight; deploy/ has install.sh + systemd unit
   - `run_video_test.py` — Phase 2 Step 1 runner for recorded video
 - `supabase/migrations/` — schema: sites, cameras, zones, vision_events,
-  visitor_sessions (actor_class), site_metrics_hourly, edge_heartbeats
+  visitor_sessions (actor_class), site_metrics_hourly, edge_heartbeats,
+  alerts (+ check_edge_health() on pg_cron every minute)
 - `scripts/` — simulate.py (synthetic showroom day), rollup.py (events ->
   sessions -> hourly metrics), rollup_supabase.py (the live job, all sites;
   scheduled on the edge box by edge/deploy/simon-vision-rollup.timer), rollup_outbox.py

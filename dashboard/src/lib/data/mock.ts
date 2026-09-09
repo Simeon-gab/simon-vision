@@ -127,5 +127,5 @@ export function getMockDashboardData(): DashboardData {
   const last = daily[daily.length - 1];
   last.traffic_in = hourly.reduce((n, h) => n + h.traffic_in, 0);
 
-  return { siteName: "Demo showroom", date, hourly, daily, heartbeats, weekPattern, demo: true };
+  return { siteName: "Demo showroom", date, hourly, daily, heartbeats, weekPattern, alerts: [], demo: true };
 }

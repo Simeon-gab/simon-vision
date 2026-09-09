@@ -75,7 +75,7 @@ and most business questions depend on telling them apart.
 | Actor | How it is distinguished | Status |
 |---|---|---|
 | Customer / visitor | Person track whose path enters customer-facing zones | Today |
-| Staff | Person track dominated by zones of type `staff` (behind counter, back office, workshop). No identity, just role-by-place. | **Schema gap:** needs a `staff` zone type and an `actor_class` on sessions. Surfaced by the SIMS counter footage on 2026-09-08. |
+| Staff | Person track dominated by zones of type `staff` (behind counter, back office, workshop). No identity, just role-by-place. | **Built 2026-09-09** (migration 003): `staff` zone type, `actor_class` on sessions by zone dominance, staff excluded from visitor metrics. |
 | Staff (named) | Consent-based attendance via Re-ID or badge zone | Phase 6, opt-in |
 | Vehicle | Detector class + `vehicle` zones (loading bay, car park). Plates via ANPR. | Phase 6 |
 | Goods / assets | Detector heads for pallets, cartons, bikes, crates; `stock` and `bay` zones | Phase 6 |
@@ -228,7 +228,7 @@ the only place a human looks at frames, and they never leave the site either.
 | Tier | Example | Who acts |
 |---|---|---|
 | Inform | Dashboard, daily summary, answers to questions | SIMON, automatically |
-| Alert | After-hours movement, coverage gap, delivery overdue | SIMON raises; a person acknowledges |
+| Alert | Camera silent, after-hours movement, coverage gap, delivery overdue | Detected in Supabase (`alerts` table, `check_edge_health()` every minute); a person acknowledges |
 | Recommend | Reorder, move a display, reschedule a shift, re-rank tasks | SIMON proposes with evidence; a person decides |
 | Execute | Create a ticket, change a rota, place an order | Only through an explicit, per-site opt-in, and never in Phase 5 |
 

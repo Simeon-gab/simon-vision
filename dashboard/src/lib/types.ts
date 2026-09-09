@@ -62,6 +62,17 @@ export interface CameraHeartbeat {
   status: HeartbeatStatus;
 }
 
+export type AlertKind = "camera_silent" | "camera_down" | "sync_lag" | "after_hours" | "restricted_zone";
+
+export interface Alert {
+  alert_id: string;
+  kind: AlertKind;
+  severity: "alert" | "critical";
+  camera_label: string | null;
+  opened_at: string; // ISO
+  acknowledged_at: string | null;
+}
+
 export interface DashboardData {
   siteName: string;
   date: string; // YYYY-MM-DD, site-local
@@ -70,6 +81,8 @@ export interface DashboardData {
   /** Last 30 days (oldest first, today last). Pages slice to the range. */
   daily: DailyMetric[];
   heartbeats: CameraHeartbeat[];
+  /** Open alerts (resolved_at is null), newest first. Detected inside Supabase. */
+  alerts: Alert[];
   /** Weekday x hour footfall pattern over the last 30 days (only slots with data). */
   weekPattern: WeekPatternCell[];
   /** True when served from the built-in demo dataset (no Supabase configured). */
