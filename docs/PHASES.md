@@ -1,34 +1,97 @@
 # Phase Plan (each phase gates on exit criteria)
 
-## Phase 1 — Foundation ✅ DONE
-Schema, simulator, rollups. Exit: data model stable, metrics correct. MET 2026-08-05.
+Status reviewed 2026-09-09. Legend: DONE / BUILT (code complete, awaiting
+real-world validation) / BLOCKED (needs something only the site can give).
 
-## Phase 2 — Edge Pipeline (CURRENT)
-Step 1: recorded video (validated on sample footage; SIMS footage next).
-Step 2: live RTSP — continuous run, reconnects, dropped-frame monitoring.
-Include: after-hours anomaly alerts (near-free on this pipeline).
-Include: `staff` zone type + session actor_class so staff never count as
-visitors (built 2026-09-09; see docs/VISION_INTELLIGENCE.md s.4).
-Exit: one week of production data; counts match manual spot checks.
-Est: 2–3 weeks.
+## Phase 1 — Foundation: DONE
+Schema, simulator, rollups. Exit: data model stable, metrics correct.
+MET 2026-08-05. Schema has since grown by migrations 003-008 (staff actor
+class, zone soft-delete, peak occupancy, alerts + delivery, SIMON summary);
+all applied live and backward compatible.
 
-## Phase 3 — Dashboard & Configuration
-Next.js views over rollups; polygon zone editor pushing config to edge
-(DONE 2026-09-09: editor saves to Supabase, edge pulls + hot-swaps).
-Exit: non-developers configure cameras; metrics near-real-time. Est: 2–3 weeks.
+## Phase 2 — Edge Pipeline: BUILT, exit BLOCKED on site
+- Step 1 recorded video: DONE. Sample footage + three real SIMS counter
+  clips through the production path; staff/visitor split verified.
+- Step 2 live RTSP: code complete (rtsp.py reconnects, health status,
+  heartbeats, run_site.py per-camera supervisor, config_sync zone pull),
+  smoke-validated on video only.
+- After-hours + restricted-zone anomalies: DONE (now also raise alerts).
+- `staff` zone type + actor_class: DONE (2026-09-09).
+Exit criteria: one week of production data; counts match manual spot
+checks. NOT MET. Needs: recorder brand/model -> RTSP URL, an edge box on
+the site LAN (edge/deploy/install.sh + doctor.py are ready), longer
+showroom-floor footage for dwell/session checks.
 
-## Phase 4 — Production Hardening (STARTED 2026-09-09)
-Multi-camera (done: run_site.py), heartbeat staleness on dashboard (done),
-password gate (done), deploy packaging + doctor preflight (done), rollup
-job on the edge box via systemd timer (done), alert detection in Supabase
-via pg_cron (done), alert delivery channel, logging.
-Exit: unattended operation; failures auto-detected. Est: 1.5–2 weeks.
+## Phase 3 — Dashboard & Configuration: DONE (validation pending)
+- Overview (KPIs incl. staff sessions, alerts panel, camera health with
+  staleness), Occupancy (peak per hour, weekday x hour heatmap), Trends,
+  Zone editor (draw, save to Supabase, retire), Cameras (add/edit/activate).
+- Exit criteria: non-developers configure cameras (cameras page + zone
+  editor: YES, since 2026-09-09); metrics near-real-time (15-min rollup:
+  YES). Remaining: a non-developer actually walks through camera + zone
+  setup on the real site; the retire click-through was verified at DB
+  level only (browser extension died mid-session).
 
-## Phase 5 — SIMON Integration
-SIMON queries production tables; answers traffic/occupancy/trend questions.
-Exit: responses grounded in validated metrics; no AI in counting path.
-Est: 1–2 weeks.
+## Phase 4 — Production Hardening: BUILT
+- Multi-camera supervisor with restart backoff: DONE.
+- Heartbeat staleness on the dashboard (offline / no_heartbeat): DONE.
+- Password gate (DASHBOARD_PASSWORD, Next 16 proxy): DONE.
+- Deploy packaging: install.sh, hardened systemd unit, env template,
+  doctor.py preflight: DONE.
+- Rollup off the laptop: systemd timer on the edge box: DONE (a GitHub
+  Actions variant was removed: no secrets in third-party services).
+- Alert detection inside Supabase (pg_cron every minute, alerts table):
+  DONE and verified live.
+- Alert delivery (pg_net -> webhook URL in Supabase Vault; Telegram or any
+  JSON webhook): DONE, dormant until the Vault secret is created.
+- Structured logging (text/json, per-camera context): DONE.
+Exit criteria: unattended operation; failures auto-detected. Detection
+side MET (silent camera, stream stall, sync lag, anomalies all alert).
+Unattended operation is unproven until the box runs a week on site.
+Not done: dashboard hosting (Vercel, when a public URL is wanted), RLS
+policies for a multi-tenant future (service-key-only posture today).
 
-## Phase 6 — Advanced Perception (feature-by-feature, revenue-justified)
-ANPR -> delivery verification -> staff attendance -> DVS module ->
-Re-ID -> pose/action -> predictive layer. Est: 6–10 weeks total.
+## Phase 5 — SIMON Integration: STARTED
+- Read contract: `simon_site_summary(site_id, days)` RPC (migration 008),
+  service-role only. Returns totals, by-day, busiest hour, zone attention,
+  open alerts, freshness (last heartbeat, last rollup hour) and explicit
+  caveats. Verified live 2026-09-09. This is what SIMON calls; it never
+  touches vision_events or video.
+- Design: docs/VISION_INTELLIGENCE.md (actors, business-context
+  connectors, per-vertical insight catalogue, grounding contract, action
+  tiers).
+Remaining:
+1. SIMON side (the assistant, "Simon's Project" Supabase under the other
+   login): a tool that calls simon_site_summary with the service key and
+   answers only from its fields, quoting freshness and caveats.
+2. First business-context connector (sales/POS from SIMON's own
+   transactions table) joined on site + hour -> conversion per zone.
+3. Answer audit: 20 sample questions checked against the rollups.
+Exit criteria: responses grounded in validated metrics; no AI in the
+counting path. The second half already holds by construction.
+
+## Phase 6 — Advanced Perception: NOT STARTED (needs site footage)
+Order stays revenue-justified, each as a new detector head on the same
+edge box emitting into the same outbox (method: docs/VISION_INTELLIGENCE.md
+s.10, prototype with a VLM on site-local clips, then a specialised model):
+1. Vehicles + ANPR -> delivery verification (needs a gate/bay camera).
+2. Goods/asset heads (warehouse flow).
+3. Staff attendance (consent-based Re-ID).
+4. Pose / PPE (safety).
+5. Livestock (farm vertical).
+6. Predictive layer over the rollups.
+Nothing here can start without footage from the relevant camera; the
+architecture does not change for any of them.
+
+## Phase 7 — Multi-vertical templates: PLANNED
+Site created from a template (retail / warehouse / factory / farm) that
+pre-defines zone types, rollup views and the insight catalogue SIMON may
+draw from. Depends on Phase 5 and the first Phase 6 head.
+
+## What only the site can unblock (as of 2026-09-09)
+- Recorder brand/model and the RTSP URL format.
+- An edge box on the LAN (or a laptop as a stand-in) to run install.sh.
+- Longer footage (>= 2 min) from the showroom floor.
+- A person to walk through camera + zone setup without a developer.
+- Provider choice for alert delivery (Telegram is the simplest); the
+  secret goes into Supabase Vault via the SQL editor, never into the repo.

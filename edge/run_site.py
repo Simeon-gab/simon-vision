@@ -20,6 +20,8 @@ import time
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "pipeline"))
+import log  # noqa: E402
 MAIN = os.path.join(HERE, "pipeline", "main.py")
 BACKOFF_MIN_S, BACKOFF_MAX_S = 2.0, 60.0
 HEALTHY_AFTER_S = 120.0   # a child alive this long resets its backoff
@@ -52,7 +54,7 @@ class Child:
                "--camera", self.camera_id, *self.extra_args]
         self.proc = subprocess.Popen(cmd)
         self.started_at = time.time()
-        print(f"[site] {self.tag} started pid={self.proc.pid}", flush=True)
+        log.info("site", "child started", camera=self.tag, pid=self.proc.pid)
 
     def poll(self, now: float):
         """Restart if dead and due; reset backoff after a healthy run."""
@@ -66,8 +68,8 @@ class Child:
                 self.backoff = BACKOFF_MIN_S
             return
         ran = now - self.started_at
-        print(f"[site] {self.tag} exited rc={rc} after {ran:.0f}s; "
-              f"restart in {self.backoff:.0f}s", flush=True)
+        log.warn("site", "child exited", camera=self.tag, rc=rc,
+                 ran_s=round(ran), restart_in_s=round(self.backoff))
         self.proc = None
         self.next_start = now + self.backoff
         self.backoff = min(self.backoff * 2, BACKOFF_MAX_S)
@@ -105,8 +107,8 @@ def main():
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, on_signal)
 
-    print(f"[site] supervising {len(children)} camera(s): "
-          + ", ".join(c.tag for c in children), flush=True)
+    log.info("site", f"supervising {len(children)} camera(s)",
+             cameras=", ".join(c.tag for c in children))
     try:
         while not stopping:
             now = time.time()
@@ -114,10 +116,10 @@ def main():
                 c.poll(now)
             time.sleep(1.0)
     finally:
-        print("[site] stopping children", flush=True)
+        log.info("site", "stopping children")
         for c in children:
             c.stop()
-        print("[site] done", flush=True)
+        log.info("site", "done")
 
 
 if __name__ == "__main__":

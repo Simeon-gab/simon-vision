@@ -17,6 +17,8 @@ import json
 import os
 import time
 
+import log
+
 
 def remote_creds(cfg) -> tuple[str, str] | None:
     sb = cfg.get("supabase") or {}
@@ -95,8 +97,8 @@ def resolve_zones(cfg, cache_path: str, fetcher=None,
                 return zones, "supabase"
             # Camera exists but nobody has pushed zones yet: fall through.
         except Exception as e:  # network down, auth, schema - all non-fatal
-            print(f"[zones] remote fetch failed ({type(e).__name__}: {e}); "
-                  f"falling back")
+            log.warn("zones", "remote fetch failed; falling back",
+                     error=f"{type(e).__name__}: {e}")
 
     cached = load_cache(cache_path, camera_id)
     if cached:

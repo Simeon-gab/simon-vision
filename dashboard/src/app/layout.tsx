@@ -43,6 +43,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/zones" className="text-sm text-ink-2 hover:text-ink-1">
               Zone editor
             </Link>
+            <Link href="/cameras" className="text-sm text-ink-2 hover:text-ink-1">
+              Cameras
+            </Link>
           </nav>
         </header>
         <main className="max-w-6xl mx-auto px-5 py-6 w-full flex-1">{children}</main>

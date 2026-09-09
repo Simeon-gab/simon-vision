@@ -190,6 +190,9 @@ require SIMON to see video, and none of them run inside the counting path.
 ## 7. The grounding contract
 
 Every SIMON answer must be traceable to data a human could check.
+**Implemented** as the `simon_site_summary(site_id, days)` RPC (migration
+008, service-role only): it returns the source, the exact window, freshness
+(last heartbeat, last rollup hour) and a `caveats` list SIMON must repeat.
 
 - **Name the source.** Which table or connector, which site, which zones.
 - **Name the window.** Exact date range and time bucket.

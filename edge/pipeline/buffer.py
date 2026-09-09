@@ -11,6 +11,8 @@ import sqlite3
 import time
 import os
 
+import log
+
 BATCH = 500
 
 
@@ -72,7 +74,7 @@ def sync_loop(buffer_path: str, supabase_url: str, supabase_key: str, interval_s
             last_trim = time.time()
             n = trim_synced(db)
             if n:
-                print(f"[sync] trimmed {n} synced rows older than 7 days")
+                log.info("sync", "trimmed synced rows older than 7 days", rows=n)
         rows = db.execute(
             "select id, kind, payload from outbox where synced = 0 order by id limit ?",
             (BATCH,)
@@ -91,6 +93,6 @@ def sync_loop(buffer_path: str, supabase_url: str, supabase_key: str, interval_s
                                [(i,) for i in ids])
                 db.commit()
             except Exception as e:
-                print(f"[sync] offline or error, will retry: {e}")
+                log.warn("sync", "offline or error, will retry", error=str(e))
 
         time.sleep(interval_s)

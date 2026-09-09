@@ -28,6 +28,7 @@ from buffer import LocalBuffer, sync_loop
 from rtsp import RTSPSource, health_status
 from anomaly import AnomalyMonitor
 from config_sync import resolve_zones, zones_changed, cache_path_for
+import log
 
 HEARTBEAT_EVERY_S = 60
 ZONE_REFRESH_EVERY_S = 300   # pull zone config from Supabase this often
@@ -91,8 +92,8 @@ def build(cfg, buffer_path: str | None = None, local_zones: bool = False):
     # Zones are config pushed from the dashboard: Supabase -> cache -> yaml.
     zone_defs, source = resolve_zones(cfg, cache_path_for(buffer_path),
                                       force_config=local_zones)
-    print(f"[zones] {len(zone_defs)} zones from {source}: "
-          + ", ".join(f"{z['name']}({z['type']})" for z in zone_defs))
+    log.info("zones", f"{len(zone_defs)} zones from {source}", source=source,
+             zones=", ".join(f"{z['name']}({z['type']})" for z in zone_defs))
     emitter = EventEmitter(
         site_id=cfg["site_id"],
         camera_id=cam["camera_id"],
@@ -123,8 +124,8 @@ def refresh_zones(cfg, buffer_path, zones, sink, current_defs, ts):
         return current_defs
     closed = zones.replace_zones(new_defs, ts=ts)
     sink.restricted = frozenset(_restricted_ids(new_defs))
-    print(f"[zones] config updated from dashboard: {len(new_defs)} zones "
-          f"({closed} open zone visits closed and re-entered)")
+    log.info("zones", "config updated from dashboard", zones=len(new_defs),
+             reentered=closed)
     return new_defs
 
 
@@ -148,12 +149,12 @@ def maybe_start_sync(cfg, buffer_path: str):
     url = sb.get("url", "")
     key = os.environ.get(sb.get("service_key_env", ""), "")
     if not key or "YOUR-PROJECT" in url:
-        print("[main] sync disabled (no Supabase key/url configured); "
-              "events buffer locally only")
+        log.warn("main", "sync disabled (no Supabase key/url configured); "
+                 "events buffer locally only")
         return
     threading.Thread(target=sync_loop, args=(buffer_path, url, key),
                      daemon=True, name="sync").start()
-    print("[main] sync thread started")
+    log.info("main", "sync thread started")
 
 
 def run_live(cfg, stop: threading.Event, local_zones: bool = False):
@@ -172,7 +173,7 @@ def run_live(cfg, stop: threading.Event, local_zones: bool = False):
     window_start = time.time()
     window_processed = 0
 
-    print(f"[main] live pipeline up: {cam['camera_id']} @ target {target_fps} fps")
+    log.info("main", "live pipeline up", target_fps=target_fps)
     try:
         while not stop.is_set():
             t0 = time.time()
@@ -202,9 +203,10 @@ def run_live(cfg, stop: threading.Event, local_zones: bool = False):
                     buffer_depth=buffer.depth(),
                 )
                 emitter.heartbeat(status=status, fps=round(processed_fps, 2))
-                print(f"[hb] status={status} fps={processed_fps:.1f} "
-                      f"recv_fps={s['receive_fps']} reconnects={s['reconnects']} "
-                      f"buffer={buffer.depth()}")
+                (log.info if status == "ok" else log.warn)(
+                    "hb", status, fps=round(processed_fps, 1),
+                    recv_fps=s["receive_fps"], reconnects=s["reconnects"],
+                    buffer=buffer.depth())
 
             elapsed = time.time() - t0
             if elapsed < target_dt:
@@ -214,7 +216,7 @@ def run_live(cfg, stop: threading.Event, local_zones: bool = False):
         # Close out anyone still on-site so sessions are complete.
         zones.update([], ts=time.time() + zones.lost_after_s + 1)
         emitter.heartbeat(status="camera_down", fps=0)
-        print("[main] shut down cleanly; open tracks closed")
+        log.info("main", "shut down cleanly; open tracks closed")
 
 
 def run_video(cfg, video_path: str, buffer_path: str, stop: threading.Event,
@@ -257,9 +259,9 @@ def run_video(cfg, video_path: str, buffer_path: str, stop: threading.Event,
     # Flush: close every open track past the loss timeout.
     zones.update([], ts=last_ts + zones.lost_after_s + 1)
     wall = time.time() - t_wall
-    print(f"[video] {video_path}: {frame_i} frames ({frame_i / fps:.0f}s) "
-          f"processed {processed} @ {fps / step:.1f} eff-fps in {wall:.0f}s wall")
-    print(f"[video] events buffered: {buffer.depth()} -> {buffer_path}")
+    log.info("video", f"{video_path}: {frame_i} frames ({frame_i / fps:.0f}s) "
+             f"processed {processed} @ {fps / step:.1f} eff-fps in {wall:.0f}s wall")
+    log.info("video", f"events buffered: {buffer.depth()} -> {buffer_path}")
 
 
 def main():
@@ -273,6 +275,7 @@ def main():
     args = ap.parse_args()
 
     cfg = select_camera(load_config(args.config), args.camera)
+    log.bind(camera=cfg["camera"]["camera_id"][:8])
     # .env in the repo root (two levels above edge/pipeline) or next to the config.
     here = os.path.dirname(os.path.abspath(__file__))
     for candidate in (os.path.join(here, "..", "..", ".env"),

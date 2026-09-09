@@ -272,9 +272,31 @@
   - Delivery channel (email/Telegram/WhatsApp) still needs a provider
     decision; it will read this table (pg_net from Supabase, key in Vault).
 
+- PHASE 4 FINISHED + phase review (2026-09-09):
+  - Alert delivery inside Supabase (migration 007): pg_net enabled;
+    deliver_alerts() POSTs new open alerts to a webhook URL stored in
+    Supabase Vault (Telegram when alert_telegram_chat_id is also set,
+    otherwise generic JSON). Dormant until the secret exists; verified in
+    a rolled-back transaction that a request is queued. Cron job now runs
+    check_edge_health() then deliver_alerts() every minute.
+  - Structured logging on the edge (edge/pipeline/log.py): text or JSON
+    lines (SIMON_LOG=json), per-camera context bound once; all prints in
+    main.py, config_sync.py, buffer.py, run_site.py converted. Tested.
+  - Phase 3 exit gap closed: /cameras page (add, edit label/URL with the
+    password masked, activate/deactivate). tsc clean.
+  - Phase 5 started: simon_site_summary(site_id, days) RPC (migration 008,
+    service-role only) returns totals, by-day, busiest hour, zone
+    attention, open alerts, freshness and caveats. Verified via the
+    Python client: 11 visitors / 3 staff / peak 3 over 30 days with four
+    caveats (no heartbeat ever, last rollup hour, 2 of 30 days, 1 critical
+    alert). Two SQL bugs fixed on the way (int cast on 6.0 dwell values;
+    text[] || literal parsed as array).
+  - docs/PHASES.md rewritten with per-phase status, exit checks and the
+    exact list of what only the site can unblock. Tests: 46 passing.
+
 ## Next
-- [ ] Phase 4 remaining: alert DELIVERY channel (provider decision), structured
-      logging on the edge
+- [ ] Alert delivery: create the Vault secrets in the SQL editor (see
+      supabase/migrations/007_alert_delivery.sql header)
 - [x] left/right test zones retired (active=false) on the entrance camera;
       edge now loads "2 zones from supabase". Retire path verified at DB
       level; the editor's Remove+Save click-through is still to be eyeballed

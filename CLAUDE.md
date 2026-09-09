@@ -33,15 +33,16 @@ never hardcode country/market assumptions.
   - `run_video_test.py` — Phase 2 Step 1 runner for recorded video
 - `supabase/migrations/` — schema: sites, cameras, zones, vision_events,
   visitor_sessions (actor_class), site_metrics_hourly, edge_heartbeats,
-  alerts (+ check_edge_health() on pg_cron every minute)
+  alerts (+ check_edge_health() and deliver_alerts() on pg_cron every
+  minute; webhook URL in Vault), simon_site_summary() RPC for SIMON
 - `scripts/` — simulate.py (synthetic showroom day), rollup.py (events ->
   sessions -> hourly metrics), rollup_supabase.py (the live job, all sites;
   scheduled on the edge box by edge/deploy/simon-vision-rollup.timer), rollup_outbox.py
   (dev: roll up a --video outbox with a config's zones)
 - `tests/` — pytest; run with `python -m pytest tests/ -q`
-- `dashboard/` — Phase 3 Next.js app (overview, occupancy + weekday heatmap,
-  trends, zone editor with Supabase save; demo data until Supabase env is
-  set; see dashboard/README.md)
+- `dashboard/` — Phase 3 Next.js app (overview with alerts + camera health,
+  occupancy + weekday heatmap, trends, zone editor, cameras admin, password
+  gate; demo data until Supabase env is set; see dashboard/README.md)
 - `docs/` — ARCHITECTURE.md, PHASES.md, VISION_INTELLIGENCE.md (SIMON
   intelligence layer: actors, business-context joins, per-vertical insights,
   grounding contract, action tiers)
@@ -65,6 +66,11 @@ never hardcode country/market assumptions.
   Migration 003 written; apply it live before relying on the split.
 - First real CCTV run: SIMS counter clips (data/samples/a|b|c.MP4) with
   edge/config.sims.yaml; classification verified visually.
+
+- Phase 3 DONE, Phase 4 BUILT (all items), Phase 5 STARTED
+  (simon_site_summary RPC). Phase 2 exit and everything after wait on the
+  site: recorder model/RTSP URL, an edge box, longer floor footage.
+  Full status per phase: docs/PHASES.md.
 
 ## Roadmap (phases have exit criteria — see docs/PHASES.md)
 

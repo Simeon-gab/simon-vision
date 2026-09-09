@@ -24,6 +24,12 @@ SIMON_SITE_NAME=SIMS Showroom
 DASHBOARD_PASSWORD=...          # optional; when set, every page needs a sign-in
 ```
 
+## Pages
+
+Overview (KPIs, open alerts, camera health), Occupancy (peak per hour,
+weekday x hour heatmap), Trends, Zone editor (draw + save to Supabase),
+Cameras (add/edit/activate; RTSP passwords masked in the list).
+
 ## Access
 
 With `DASHBOARD_PASSWORD` set, `src/proxy.ts` redirects every page to
