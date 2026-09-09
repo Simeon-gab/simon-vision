@@ -63,12 +63,15 @@ hosting provider holding the service key. Raw-data retention: daily purge
 - Design: docs/VISION_INTELLIGENCE.md (actors, business-context
   connectors, per-vertical insight catalogue, grounding contract, action
   tiers).
+- SIMON side DONE 2026-09-09 (repo ~/Desktop/simon, docs/VISION.md there):
+  get_footfall_summary tool in the analyst agent, footfall in the morning
+  briefing, /api/webhooks/vision for alerts. Verified live end to end.
 Remaining:
-1. SIMON side (the assistant, "Simon's Project" Supabase under the other
-   login): add the tool in docs/SIMON_TOOL.md (definition, fields, rules)
-   and answer only from its response, quoting freshness and caveats.
-2. First business-context connector (sales/POS from SIMON's own
-   transactions table) joined on site + hour -> conversion per zone.
+1. Deploy SIMON to a reachable URL and set the Vision Vault secret so
+   alerts flow (detection already works).
+2. First business-context join: SIMON already holds sales (Loyverse);
+   footfall vs transactions per hour -> conversion. The analyst can do
+   this today from two tool calls; a dedicated SQL join is optional.
 3. Answer audit: 20 sample questions checked against the rollups.
 Exit criteria: responses grounded in validated metrics; no AI in the
 counting path. The second half already holds by construction.

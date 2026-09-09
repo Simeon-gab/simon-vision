@@ -1,5 +1,9 @@
 # SIMON tool contract: `vision_site_summary`
 
+> Implemented in the SIMON repo as `get_footfall_summary`
+> (`src/lib/ai/tools/vision.ts`); see `docs/VISION.md` there. This page
+> stays as the contract the Vision side guarantees.
+
 How the SIMON assistant reads SIMON Vision. One tool, one RPC, no raw
 events, no video. This is the Phase 5 integration surface; the assistant
 lives in its own codebase and only needs this page.

@@ -34,7 +34,8 @@ never hardcode country/market assumptions.
 - `supabase/migrations/` — schema: sites, cameras, zones, vision_events,
   visitor_sessions (actor_class), site_metrics_hourly, edge_heartbeats,
   alerts (+ check_edge_health() and deliver_alerts() on pg_cron every
-  minute; webhook URL in Vault), simon_site_summary() RPC for SIMON
+  minute; webhook URL in Vault -> SIMON's /api/webhooks/vision),
+  simon_site_summary() RPC for SIMON (the brain lives in ~/Desktop/simon)
 - `scripts/` — simulate.py (synthetic showroom day), rollup.py (events ->
   sessions -> hourly metrics), rollup_supabase.py (the live job, all sites;
   scheduled on the edge box by edge/deploy/simon-vision-rollup.timer), rollup_outbox.py

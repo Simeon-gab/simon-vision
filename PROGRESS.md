@@ -309,9 +309,29 @@
     rules for the SIMON assistant; scripts/simon_summary.py renders the
     live summary the way a grounded answer must read (caveats first).
 
+- SIMON IS THE BRAIN (2026-09-09): Vision wired into the existing SIMON
+  assistant (repo ~/Desktop/simon) instead of any new assistant or Telegram.
+  In the SIMON repo:
+  - src/lib/vision/client.ts: per-store Vision connection (connections row
+    provider 'simon_vision', or VISION_* env for the anchor store).
+  - src/lib/ai/tools/vision.ts: analyst tool get_footfall_summary ->
+    simon_site_summary RPC; zod-validated; wired into agents/analyst.ts
+    with a prompt rule to voice caveats + freshness first. Morning
+    briefing context gains footfall_last_7_days (null if not connected).
+  - /api/webhooks/vision?token=...: receives Vision alerts (shared secret,
+    constant-time), records an events row (idempotent on alert_id),
+    pushes to devices, WhatsApp for critical. docs/VISION.md written.
+  - Verified live: verify-vision.ts got the summary through SIMON's code
+    path (3 visitors, caveats first). SIMON typecheck clean, 9 new tests.
+  In this repo: migration 010 makes the alert webhook body carry
+  alert_id + site_id. Vault URL to set once SIMON has a public URL:
+  https://<simon-app>/api/webhooks/vision?token=<VISION_WEBHOOK_SECRET>
+  (SIMON's NEXT_PUBLIC_APP_URL is still localhost, so delivery waits on
+  a SIMON deployment; detection and the dashboard panel work now).
+
 ## Next
-- [ ] Alert delivery: create the Vault secrets in the SQL editor (see
-      supabase/migrations/007_alert_delivery.sql header)
+- [ ] Deploy SIMON somewhere reachable, then create the Vault secret
+      alert_webhook_url in the Vision project pointing at it
 - [x] left/right test zones retired (active=false) on the entrance camera;
       edge now loads "2 zones from supabase". Retire path verified at DB
       level; the editor's Remove+Save click-through is still to be eyeballed
