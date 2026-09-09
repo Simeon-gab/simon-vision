@@ -19,8 +19,8 @@ Exit: non-developers configure cameras; metrics near-real-time. Est: 2–3 weeks
 
 ## Phase 4 — Production Hardening (STARTED 2026-09-09)
 Multi-camera (done: run_site.py), heartbeat staleness on dashboard (done),
-password gate (done), deploy packaging + doctor preflight (done), cloud
-rollup job on GitHub Actions (done, needs secrets), alert channel, logging.
+password gate (done), deploy packaging + doctor preflight (done), rollup
+job on the edge box via systemd timer (done), alert channel, logging.
 Exit: unattended operation; failures auto-detected. Est: 1.5–2 weeks.
 
 ## Phase 5 — SIMON Integration

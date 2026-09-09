@@ -235,12 +235,14 @@
   - Tests: 39 passing (6 new in tests/test_multicam.py). tsc clean.
 
 - PHASE 4, deploy + cloud rollup (2026-09-09):
-  - Rollup off the laptop: .github/workflows/rollup.yml runs
-    scripts/rollup_supabase.py every 15 min on GitHub Actions (same
-    validated Python, no SQL rewrite). Needs repo secrets SUPABASE_URL,
-    SUPABASE_SERVICE_KEY (SITE_ID optional). rollup_supabase.py now rolls
-    up EVERY site when SITE_ID is unset (multi-site ready). Local Task
-    Scheduler job stays as a backup (idempotent upserts).
+  - Rollup off the laptop: runs ON THE EDGE BOX via systemd timer
+    (edge/deploy/simon-vision-rollup.{service,timer}, every 15 min,
+    Persistent). Same validated Python, no SQL rewrite, and the service
+    key never leaves the site. A GitHub Actions variant was written first
+    and REMOVED at the user's request (no secrets in third-party services).
+    rollup_supabase.py rolls up every site when SITE_ID is unset; the env
+    template pins SITE_ID per box. Dev laptop's Task Scheduler job stays
+    as the dev-time equivalent.
   - Edge deploy packaging: edge/deploy/{install.sh, simon-vision.service,
     env.example, README.md}. install.sh -> /opt/simon-vision + venv,
     /etc/simon-vision/{config.yaml,env}, /var/lib/simon-vision outbox,
@@ -253,8 +255,6 @@
   - Tests: 43 passing (4 new in tests/test_deploy.py).
 
 ## Next
-- [ ] Add GitHub Actions secrets (SUPABASE_URL, SUPABASE_SERVICE_KEY) and
-      trigger the rollup workflow once by hand to confirm
 - [ ] Phase 4 remaining: heartbeat alert channel (email/push when a camera
       goes silent; needs a provider decision), structured logging
 - [x] left/right test zones retired (active=false) on the entrance camera;

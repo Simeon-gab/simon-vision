@@ -35,7 +35,7 @@ never hardcode country/market assumptions.
   visitor_sessions (actor_class), site_metrics_hourly, edge_heartbeats
 - `scripts/` — simulate.py (synthetic showroom day), rollup.py (events ->
   sessions -> hourly metrics), rollup_supabase.py (the live job, all sites;
-  scheduled by .github/workflows/rollup.yml every 15 min), rollup_outbox.py
+  scheduled on the edge box by edge/deploy/simon-vision-rollup.timer), rollup_outbox.py
   (dev: roll up a --video outbox with a config's zones)
 - `tests/` — pytest; run with `python -m pytest tests/ -q`
 - `dashboard/` — Phase 3 Next.js app (overview, occupancy + weekday heatmap,

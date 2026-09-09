@@ -1,0 +1,12 @@
+[Unit]
+Description=Run the SIMON Vision rollup every 15 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15min
+# If the box was off when a run was due, run once on the next boot.
+Persistent=true
+RandomizedDelaySec=30s
+
+[Install]
+WantedBy=timers.target

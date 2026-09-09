@@ -20,7 +20,8 @@ from the templates (never overwriting live ones), points the outbox at
 1. `/etc/simon-vision/config.yaml`: `site_id`, one `cameras:` entry per
    camera with its RTSP URL, `supabase.url`. Zones can stay as placeholders
    if they are drawn in the dashboard; the box pulls them.
-2. `/etc/simon-vision/env`: `SUPABASE_SERVICE_KEY=...` (chmod 600).
+2. `/etc/simon-vision/env`: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, and
+   `SITE_ID` for this site (chmod 600). The key lives on this box only.
 3. Preflight, on site, before enabling:
 
    ```bash
@@ -41,6 +42,18 @@ journalctl -u simon-vision -f          # one [hb] line per camera per minute
 `run_site.py` supervises one `main.py` process per camera and restarts any
 that die (2 s .. 60 s backoff). `systemctl stop` sends SIGTERM, which is
 forwarded so every open track gets its exit events before the process ends.
+
+## Rollup on the box
+
+`simon-vision-rollup.timer` runs `scripts/rollup_supabase.py` every 15 minutes
+(2 minutes after boot, catching up if the box was off). Events become
+`visitor_sessions` and `site_metrics_hourly` without any cloud job or laptop.
+
+```bash
+systemctl list-timers | grep simon          # next/last run
+journalctl -u simon-vision-rollup -n 20     # last output
+systemctl start simon-vision-rollup         # run now
+```
 
 ## Upgrade
 

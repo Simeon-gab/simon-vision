@@ -52,12 +52,16 @@ chown -R simon:simon "$STATE" "$APP"
 chown root:root "$CFG/env"
 
 install -m 644 "$APP/edge/deploy/$SVC.service" "/etc/systemd/system/$SVC.service"
+install -m 644 "$APP/edge/deploy/$SVC-rollup.service" "/etc/systemd/system/$SVC-rollup.service"
+install -m 644 "$APP/edge/deploy/$SVC-rollup.timer" "/etc/systemd/system/$SVC-rollup.timer"
 systemctl daemon-reload
 systemctl enable "$SVC" >/dev/null
+systemctl enable --now "$SVC-rollup.timer" >/dev/null
 
 echo
 echo "Installed. Next:"
 echo "  1. edit $CFG/config.yaml   (site_id, cameras, rtsp_url, supabase.url)"
-echo "  2. put the service_role key in $CFG/env"
+echo "  2. put SUPABASE_URL, SUPABASE_SERVICE_KEY (and SITE_ID) in $CFG/env"
 echo "  3. $APP/venv/bin/python $APP/edge/doctor.py --config $CFG/config.yaml   # preflight"
 echo "  4. systemctl restart $SVC && journalctl -u $SVC -f"
+echo "  rollup runs every 15 min via $SVC-rollup.timer: systemctl list-timers | grep simon"

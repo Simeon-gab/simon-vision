@@ -1,0 +1,22 @@
+# One-shot rollup job: vision_events -> visitor_sessions + site_metrics_hourly.
+# Triggered by simon-vision-rollup.timer every 15 minutes on the edge box, so
+# the service key never leaves the site and rollups don't depend on a laptop.
+# Idempotent upserts: safe to run as often as you like.
+
+[Unit]
+Description=SIMON Vision rollup (events -> sessions -> hourly metrics)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=simon
+Group=simon
+WorkingDirectory=/opt/simon-vision
+EnvironmentFile=/etc/simon-vision/env
+ExecStart=/opt/simon-vision/venv/bin/python /opt/simon-vision/scripts/rollup_supabase.py 3
+TimeoutStartSec=600
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true

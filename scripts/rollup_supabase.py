@@ -4,9 +4,9 @@ site_metrics_hourly, upserted back into Supabase. Reuses the validated
 Phase 1 rollup logic unchanged by staging fetched rows in an in-memory
 SQLite mirror. Idempotent: re-running upserts the same keys.
 
-Runs on a schedule (.github/workflows/rollup.yml every 15 min; the local
-Task Scheduler job is an equivalent backup). One site if SITE_ID is set,
-otherwise every row in `sites`.
+Runs on a schedule on the edge box (edge/deploy/simon-vision-rollup.timer,
+every 15 min); the dev laptop's Task Scheduler job is the same thing. One
+site if SITE_ID is set, otherwise every row in `sites`.
 
 Usage: python scripts/rollup_supabase.py [days_back=35]
 """
