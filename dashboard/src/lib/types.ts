@@ -30,6 +30,8 @@ export interface DailyMetric {
   walkout_rate: number; // 0..1
   zone_dwell: Record<string, ZoneDwellStat>;
   anomalies: number;
+  /** Sessions classified as staff (excluded from traffic_in). Optional until 003 is applied. */
+  staff_sessions?: number;
 }
 
 export type DateRange = "today" | "7d" | "30d";

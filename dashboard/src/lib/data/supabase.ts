@@ -5,10 +5,21 @@
 import { createClient } from "@supabase/supabase-js";
 import type { CameraHeartbeat, DailyMetric, DashboardData, HourlyMetric } from "../types";
 
+/** YYYY-MM-DD in the server's local timezone (site TZ on the edge box /
+ *  dev machine). Never derive this from toISOString(): that is UTC, and for
+ *  any site east of UTC it names *yesterday* at local midnight, which
+ *  silently filtered today's rows out of the overview. */
+function localDateKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 function aggregateDaily(hourly: HourlyMetric[]): DailyMetric[] {
   const byDay = new Map<string, HourlyMetric[]>();
   for (const h of hourly) {
-    const day = h.hour.slice(0, 10);
+    const day = localDateKey(new Date(h.hour));
     (byDay.get(day) ?? byDay.set(day, []).get(day)!).push(h);
   }
   return [...byDay.entries()].map(([date, rows]) => {
@@ -33,6 +44,7 @@ function aggregateDaily(hourly: HourlyMetric[]): DailyMetric[] {
       walkout_rate: Number(w((r) => r.walkout_rate).toFixed(3)),
       zone_dwell,
       anomalies: rows.reduce((n, r) => n + r.anomalies, 0),
+      staff_sessions: rows.reduce((n, r) => n + (r.staff_sessions ?? 0), 0),
     };
   });
 }
@@ -82,12 +94,12 @@ export async function getSupabaseDashboardData(): Promise<DashboardData> {
   }
 
   const all = (metrics.data ?? []) as HourlyMetric[];
-  const todayKey = dayStart.toISOString().slice(0, 10);
+  const todayKey = localDateKey(dayStart);
 
   return {
     siteName: process.env.SIMON_SITE_NAME ?? "Site",
     date: todayKey,
-    hourly: all.filter((h) => h.hour.slice(0, 10) === todayKey),
+    hourly: all.filter((h) => localDateKey(new Date(h.hour)) === todayKey),
     daily: aggregateDaily(all),
     heartbeats: [...latest.values()],
     demo: false,

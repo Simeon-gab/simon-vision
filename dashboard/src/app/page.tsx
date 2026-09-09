@@ -17,11 +17,13 @@ interface Summary {
   reach: number;
   walkout: number;
   anomalies: number;
+  staff: number;
   zones: ZoneStat[];
 }
 
-function summarize(rows: { traffic_in: number; avg_dwell_s: number; counter_reach_rate: number; walkout_rate: number; anomalies: number; zone_dwell: HourlyMetric["zone_dwell"] }[]): Summary {
+function summarize(rows: { traffic_in: number; avg_dwell_s: number; counter_reach_rate: number; walkout_rate: number; anomalies: number; staff_sessions?: number; zone_dwell: HourlyMetric["zone_dwell"] }[]): Summary {
   const visitors = rows.reduce((n, r) => n + r.traffic_in, 0);
+  const staff = rows.reduce((n, r) => n + (r.staff_sessions ?? 0), 0);
   const w = (f: (r: (typeof rows)[number]) => number) =>
     visitors ? rows.reduce((n, r) => n + f(r) * r.traffic_in, 0) / visitors : 0;
 
@@ -49,6 +51,7 @@ function summarize(rows: { traffic_in: number; avg_dwell_s: number; counter_reac
     reach: w((r) => r.counter_reach_rate),
     walkout: w((r) => r.walkout_rate),
     anomalies: rows.reduce((n, r) => n + r.anomalies, 0),
+    staff,
     zones,
   };
 }
@@ -102,10 +105,16 @@ export default async function OverviewPage({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         <StatTile
           label={range === "today" ? "Visitors today" : "Visitors"}
           value={summary.visitors.toLocaleString("en")}
+          detail="staff excluded"
+        />
+        <StatTile
+          label="Staff sessions"
+          value={summary.staff.toLocaleString("en")}
+          detail="behind staff zones"
         />
         <StatTile label="Avg dwell" value={`${summary.avgDwellMin} min`} />
         <StatTile

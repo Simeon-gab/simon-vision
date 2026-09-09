@@ -165,6 +165,21 @@
     Hourly: visitors=3/1/0, staff_sessions=3/1/1. No staff counted as traffic.
   - Tests: 24 passing (2 new in tests/test_rollup.py).
 
+- Dashboard checked LIVE against Supabase (2026-09-09, `npm run dev`,
+  http://localhost:3000): overview shows Visitors 3 / Staff sessions 3 /
+  counter reach 100% for the 11:00 hour. No Vercel needed to check results;
+  Vercel is only for public hosting (Phase 4).
+  - New "Staff sessions" KPI tile (overview), staff_sessions carried into
+    daily aggregates.
+  - BUG FIXED in dashboard/src/lib/data/supabase.ts: the "today" key was
+    built with toISOString() after setting *local* midnight, so for any site
+    east of UTC (Lagos is +1) it named yesterday and filtered today's rows
+    out — every tile read zero. Now uses a local-date key for both the
+    today filter and daily grouping.
+  - Known non-issue: Next dev overlay reports a hydration mismatch on
+    <html style="--accent..."> — those vars are not in our layout; a browser
+    extension injects them. Ignore.
+
 ## Next
 - [x] Migration 003 applied live; staff-area + counter zones seeded (2026-09-09)
 - [x] Run pipeline on SIMS footage (3 counter-cam DVR clips, 2026-09-08)
