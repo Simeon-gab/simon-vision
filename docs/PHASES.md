@@ -69,10 +69,12 @@ hosting provider holding the service key. Raw-data retention: daily purge
 Remaining:
 1. Deploy SIMON to a reachable URL and set the Vision Vault secret so
    alerts flow (detection already works).
-2. First business-context join: SIMON already holds sales (Loyverse);
-   footfall vs transactions per hour -> conversion. The analyst can do
-   this today from two tool calls; a dedicated SQL join is optional.
-3. Answer audit: 20 sample questions checked against the rollups.
+2. First business-context join DONE 2026-09-09: get_footfall_summary
+   returns `conversion` = SIMON transactions / Vision visitors for the
+   same window, computed deterministically in SIMON (computeConversion).
+3. Answer audit: simon/src/scripts/verify-vision-analyst.ts runs footfall
+   questions through the real analyst and checks tool use, voiced
+   caveats and cost. Extend to 20 questions once real footfall exists.
 Exit criteria: responses grounded in validated metrics; no AI in the
 counting path. The second half already holds by construction.
 

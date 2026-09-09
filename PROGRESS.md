@@ -329,6 +329,15 @@
   (SIMON's NEXT_PUBLIC_APP_URL is still localhost, so delivery waits on
   a SIMON deployment; detection and the dashboard panel work now).
 
+- Phase 5 continued (2026-09-09): conversion join + answer audit (SIMON repo).
+  - get_footfall_summary now returns `conversion` = SIMON transactions /
+    Vision visitors for the same window (computeConversion, deterministic,
+    with a plain-English note; null if sales fail). Analyst prompt tells
+    the model to quote it rather than divide.
+  - src/scripts/verify-vision-analyst.ts: runs footfall questions through
+    the real analyst and checks tool use, voiced caveats and cost.
+  - SIMON tests: 11 vision tests, typecheck clean.
+
 ## Next
 - [ ] Deploy SIMON somewhere reachable, then create the Vault secret
       alert_webhook_url in the Vision project pointing at it
