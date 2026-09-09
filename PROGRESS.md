@@ -347,6 +347,12 @@
   (091049c) because the pasted cd with a Windows path failed in Git Bash
   twice and the commits landed in this repo instead. User only pushes.
 
+- SIMON UI + briefing (2026-09-09, simon repo): /floor summoned surface
+  (visitors, peak, share who bought, per-day chart, busiest hour/weekday,
+  most attended zone, dwell, walkouts, coverage gaps, open alerts, caveats
+  first) following SIMON's DESIGN.md; morning briefing prompt narrates
+  footfall_last_7_days only when it adds something and voices caveats.
+
 ## Next
 - [ ] Deploy SIMON somewhere reachable, then create the Vault secret
       alert_webhook_url in the Vision project pointing at it
